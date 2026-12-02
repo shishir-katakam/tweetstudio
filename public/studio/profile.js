@@ -1,12 +1,26 @@
+import { draftMedia } from "./media.js";
 export const authorPlatforms = ["Instagram", "X", "LinkedIn", "Facebook", "Threads", "TikTok", "YouTube", "Pinterest", "GitHub", "Bluesky", "Other"];
 const validHandle = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]{0,99}$/u;
 export function publicHandle(value) {
   const clean = String(value || "").trim().replace(/^@/, "");
   return validHandle.test(clean) ? clean : "";
 }
+function photoKey(platform, handle) {
+  return "author-photo:" + platform + ":" + publicHandle(handle).toLowerCase();
+}
+export async function rememberPhoto(platform, handle, data) {
+  if (publicHandle(handle)) await draftMedia(photoKey(platform, handle), "put", new Blob([data], {type:"text/plain"}));
+}
+export async function forgetPhoto(platform, handle) {
+  if (publicHandle(handle)) await draftMedia(photoKey(platform, handle), "delete");
+}
 export async function profilePhoto(platform, handle, signal) {
   const clean = publicHandle(handle);
-  if (!clean || platform === "Other") return "";
+  if (!clean) return "";
+  const saved = await draftMedia(photoKey(platform, clean), "get").catch(() => null);
+  signal?.throwIfAborted();
+  if (saved) return saved.text();
+  if (platform === "Other") throw Error("Upload a photo for this account.");
   const query = new URLSearchParams({ platform, handle: clean });
   const response = await fetch("/api/profile-avatar?" + query, { signal });
   if (!response.ok) throw Error("Public photo unavailable. Retry or upload a photo.");

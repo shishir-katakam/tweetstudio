@@ -1,4 +1,4 @@
-import { authorPlatforms, publicHandle, profilePhoto, localPhoto } from "./profile.js";
+import { authorPlatforms, publicHandle, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js";
 import {
   styles,
   platforms,
@@ -254,7 +254,7 @@ function applyPhoto(work, loading, isUpload = false) {
       if (version !== photoVersion) return;
       state.avatar = data;
       state.sample = false;
-      showPhoto(isUpload ? "Uploaded photo ready." : "Public profile photo ready.");
+      showPhoto(isUpload ? "Uploaded photo ready." : "Profile photo ready.");
       paint();
     } catch (error) {
       if (version === photoVersion) showPhoto(error.message, !!publicHandle(state.handle) && state.authorPlatform !== "Other");
@@ -268,7 +268,7 @@ function prepareProfile(immediate = false) {
   const platform = state.authorPlatform || state.platform;
   const handle = publicHandle(state.handle);
   showPhoto(platform === "Other" ? "Upload a photo for this account." : !handle ? "Enter the public username or upload a photo." : "Looking up public profile photo…");
-  if (platform === "Other" || !handle) return;
+  if (!handle) return;
   state.authorPlatform = platform;
   queuedPhoto = () => applyPhoto(signal => profilePhoto(platform, handle, signal), "Looking up public profile photo…");
   if (immediate) void photoReady();
@@ -313,9 +313,27 @@ $("photoFile").onchange = () => {
   if (!file) return;
   resetPhotoWork();
   state.authorPlatform ||= state.platform;
-  applyPhoto(() => localPhoto(file), "Preparing uploaded photo…", true);
+  const owner = state.authorPlatform, handle = state.handle, remember = $("rememberPhoto").checked;
+  applyPhoto(async () => {
+    const data = await localPhoto(file);
+    if (remember) await rememberPhoto(owner, handle, data).catch(() => notice("Photo works in this design. Browser storage is unavailable."));
+    return data;
+  }, "Preparing uploaded photo…", true);
 };
 
+$("forgetPhoto").onclick = async () => {
+  const platform = state.authorPlatform || state.platform, handle = state.handle;
+  if (!publicHandle(handle)) { notice("Enter the handle to forget."); return; }
+  resetPhotoWork();
+  try {
+    await forgetPhoto(platform, handle);
+    if ((state.authorPlatform || state.platform) === platform && state.handle === handle) {
+      state.avatar = "";
+      showPhoto("Remembered photo cleared.", platform !== "Other");
+      paint();
+    }
+  } catch { notice("Browser storage is unavailable."); }
+};
 function sync() {
   $("authorPlatform").value = state.authorPlatform || state.platform;
   halt();sourceMedia();

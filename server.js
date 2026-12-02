@@ -114,7 +114,9 @@ async function publicProfilePhoto(platform, handle) {
   url.searchParams.set("fallback", "false");
   const response = await fetch(url, {
     redirect: "error", signal: AbortSignal.timeout(7500),
-    headers: { Accept: "image/png,image/jpeg,image/webp,image/avif" },
+    headers: { Accept: "image/png,image/jpeg,image/webp,image/avif",
+      ...(process.env.UNAVATAR_API_KEY ? { "x-api-key": process.env.UNAVATAR_API_KEY } : {}),
+    },
   });
   const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (!response.ok || !IMAGE_TYPES.has(type)) {
