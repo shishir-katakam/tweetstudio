@@ -89,6 +89,68 @@ async function avatarImage(raw) {
     return "";
   }
 }
+const profileProviders = new Map([
+  ["Instagram", "instagram"], ["Facebook", "facebook"], ["LinkedIn", "linkedin"],
+  ["X", "x"], ["Threads", "threads"], ["TikTok", "tiktok"], ["YouTube", "youtube"],
+  ["Pinterest", "pinterest"], ["GitHub", "github"], ["Bluesky", "bluesky"],
+]);
+const profileRequests = new Map();
+const profileCache = new Map();
+async function publicProfilePhoto(platform, handle) {
+  if (platform === "X") {
+    try {
+      const response = await fetch("https://api.fxtwitter.com/2/profile/" + encodeURIComponent(handle), {
+        redirect: "error", signal: AbortSignal.timeout(3500),
+        headers: { Accept: "application/json", "User-Agent": "TweetStudio/2.0" },
+      });
+      const profile = JSON.parse((await boundedBytes(response, 256 * 1024)).toString("utf8"));
+      if (response.ok && profile.code === 200 && profile.user?.screen_name?.toLowerCase() === handle.toLowerCase()) {
+        const data = await avatarImage(profile.user.avatar_url);
+        if (data) return data;
+      }
+    } catch {}
+  }
+  const url = new URL("https://unavatar.io/" + profileProviders.get(platform) + "/" + encodeURIComponent(handle));
+  url.searchParams.set("fallback", "false");
+  const response = await fetch(url, {
+    redirect: "error", signal: AbortSignal.timeout(7500),
+    headers: { Accept: "image/png,image/jpeg,image/webp,image/avif",
+      ...(process.env.UNAVATAR_API_KEY ? { "x-api-key": process.env.UNAVATAR_API_KEY } : {}),
+    },
+  });
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (!response.ok || !IMAGE_TYPES.has(type)) {
+    await response.body?.cancel();
+    return "";
+  }
+  const bytes = await boundedBytes(response, 512 * 1024);
+  return bytes.length ? "data:" + type + ";base64," + bytes.toString("base64") : "";
+}
+async function handleProfileAvatar(res, params) {
+  const platform = params.get("platform"), handle = (params.get("handle") || "").trim().replace(/^@/, "");
+  if (!profileProviders.has(platform) || !/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]{0,99}$/u.test(handle))
+    return send(res, 400, "Enter a valid platform and public handle.");
+  const key = platform + ":" + handle.toLowerCase();
+  let item = profileCache.get(key);
+  if (!item || item.expires <= Date.now()) {
+    if (!profileRequests.has(key)) {
+      if (profileRequests.size >= 16) return send(res, 503, "Try again shortly.");
+      const request = publicProfilePhoto(platform, handle).then(avatar => {
+        const result = { avatar, expires: Date.now() + (avatar ? 600000 : 20000) };
+        if (profileCache.size >= 64) profileCache.delete(profileCache.keys().next().value);
+        profileCache.set(key, result);
+        return result;
+      }).finally(() => profileRequests.delete(key));
+      profileRequests.set(key, request);
+    }
+    try { item = await profileRequests.get(key); }
+    catch { return send(res, 502, "Profile photo service unavailable."); }
+  }
+  if (!item.avatar) return send(res, 404, "No public profile photo available.");
+  return send(res, 200, JSON.stringify({ avatar: item.avatar }), "application/json", {
+    "Cache-Control": "public, max-age=300, s-maxage=600",
+  });
+}
 async function lookup(q) {
   const headers = {
     "User-Agent": "TweetStudio/2.0 (+template-renderer)",
@@ -422,6 +484,7 @@ async function route(req, res) {
     return send(res, 405, "Method not allowed", "text/plain", {
       Allow: "GET, HEAD",
     });
+  if (p === "/api/profile-avatar") return handleProfileAvatar(res, u.searchParams);
   if (p === "/api/tweet") return handleTweet(res, u.searchParams);
   if (p === "/api/asset") return handleAsset(req, res, u.searchParams);
   if (p.startsWith("/api/")) return send(res, 404, "Not found");

@@ -58,7 +58,7 @@
 <main class="shell">
 <section class="hero"><div class="eyebrow">DETERMINISTIC TEMPLATE ENGINE</div><h1>Turn X posts into<br><span>publish-ready Instagram graphics.</span></h1><p>Use TweetStudio as a free tweet to Instagram generator: paste a public X post or enter text, then create polished 1:1 Instagram graphics and carousels. Long posts are paginated instead of being cropped, and attached media can be downloaded separately.</p><div class="source-switch" role="tablist" aria-label="Input type"><button type="button" class="active" id="urlModeBtn" role="tab" aria-selected="true">X / Twitter URL</button><button type="button" id="textModeBtn" role="tab" aria-selected="false">Text</button></div>
 <div id="urlPanel" class="source-panel"><div class="input-row"><input id="urlInput" value="" autocomplete="off" spellcheck="false" placeholder="Paste an X post URL here…"><button class="primary" id="generateBtn">Generate designs</button></div></div>
-<div id="textPanel" class="source-panel" hidden><div class="input-row"><textarea id="textInput" placeholder="Paste the text you want to turn into graphics…"></textarea><button class="primary" id="generateTextBtn">Generate designs</button></div><div class="text-meta"><input id="textAuthor" placeholder="Account name (optional)"><input id="textHandle" placeholder="@handle (optional)"><input id="textAvatar" placeholder="Logo/avatar URL (optional)" style="grid-column:1/-1"></div></div>
+<div id="textPanel" class="source-panel" hidden><div class="input-row"><textarea id="textInput" placeholder="Paste the text you want to turn into graphics…"></textarea><button class="primary" id="generateTextBtn">Generate designs</button></div><div class="text-meta"><input id="textAuthor" placeholder="Account name (optional)"><label>Author platform<select id="classicPlatform"><option>X</option><option>Instagram</option><option>Facebook</option><option>LinkedIn</option><option>Threads</option><option>TikTok</option><option>YouTube</option><option>Pinterest</option><option>GitHub</option><option>Bluesky</option><option>Other</option></select></label><input id="textHandle" placeholder="@handle (optional)"><label>Upload profile photo<input type="file" id="classicPhoto" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label><span id="classicPhotoStatus" role="status"></span><input id="textAvatar" placeholder="Logo/avatar URL (optional)" style="grid-column:1/-1"></div></div>
 <div class="quick"><span>Use an X post URL or paste text directly · full text retained · square Instagram output.</span></div><div class="error" id="error" hidden></div></section>
 
 <div class="layout">
@@ -100,6 +100,6 @@
   </div>
 </section>
 <footer class="footer">Template-based rendering · no image-generation model · complete-content pagination · 12 visual styles · URL or text input</footer>
-<script src="/studio/classic.js"></script>
+<script src="/studio/classic.js?v=profile2"></script>
 </body>
 </html>
