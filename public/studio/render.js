@@ -1,3 +1,4 @@
+import { drawReelText, reelTextRect } from "./motion.js";
 import { safeZone } from "./zones.js";
 import { extraStyles, drawTheme } from "./themes.js";
 export const styles = [
@@ -73,50 +74,45 @@ export const styles = [
 ];
 export const platforms = {
   Instagram: {
-    Post: ["Square", "Portrait", "Story"],
-    Carousel: ["Square", "Portrait"],
+    Post: ["Portrait", "Photo", "Square", "Feed wide", "Story"],
+    Carousel: ["Portrait", "Photo", "Square", "Feed wide"],
     Reel: ["Vertical"],
   },
   Facebook: {
-    Post: ["Square", "Landscape", "Portrait", "Story"],
+    Post: ["Portrait", "Square", "Wide", "Landscape", "Story"],
     Carousel: ["Square", "Portrait"],
     Reel: ["Vertical"],
   },
   LinkedIn: {
-    Post: ["Square", "Landscape", "Portrait"],
-    Carousel: ["Portrait", "Square"],
-    Reel: ["Vertical"],
+    Post: ["Wide", "Portrait", "Square", "Landscape"],
+    Carousel: ["Portrait", "Square", "Wide"],
+    Reel: ["Vertical", "Portrait", "Square", "Landscape"],
   },
-  Pinterest: {
-    Post: ["Pin", "Square"],
-    Carousel: ["Pin", "Square"],
-    Reel: ["Vertical"],
-  },
+  Pinterest: { Post: ["Pin", "Square"], Carousel: ["Pin", "Square"], Reel: ["Vertical"] },
   X: {
-    Post: ["Landscape", "Square"],
+    Post: ["Landscape", "Square", "Photo"],
     Carousel: ["Square", "Landscape"],
-    Reel: ["Vertical"],
+    Reel: ["Vertical", "Landscape", "Square"],
   },
-  Threads: {
-    Post: ["Portrait", "Square"],
-    Carousel: ["Portrait", "Square"],
-    Reel: ["Vertical"],
-  },
-  TikTok: {
-    Post: ["Vertical", "Square"],
-    Carousel: ["Vertical", "Square"],
-    Reel: ["Vertical"],
-  },
-  YouTube: { Reel: ["Vertical"] },
+  Threads: { Post: ["Portrait", "Square", "Landscape"], Carousel: ["Portrait", "Square"], Reel: ["Vertical"] },
+  TikTok: { Post: ["Vertical", "Square"], Carousel: ["Vertical", "Square"], Reel: ["Vertical"] },
+  YouTube: { Reel: ["Vertical", "Square"] },
 };
 export const sizes = {
-  Square: [1080, 1080],
-  Portrait: [1080, 1350],
-  Story: [1080, 1920],
-  Vertical: [1080, 1920],
-  Landscape: [1600, 900],
-  Pin: [1000, 1500],
+  Square: [1080, 1080], Portrait: [1080, 1350], Photo: [1080, 1440],
+  Story: [1080, 1920], Vertical: [1080, 1920], Landscape: [1600, 900],
+  "Feed wide": [1080, 566], Wide: [1200, 628], Pin: [1000, 1500],
 };
+export const ratios = {
+  Square: "1:1", Portrait: "4:5", Photo: "3:4", Story: "9:16", Vertical: "9:16",
+  Landscape: "16:9", "Feed wide": "1.91:1", Wide: "1.91:1", Pin: "2:3",
+};
+export function targetSize(state, platform, kind) {
+  const presets = platforms[platform]?.[kind];
+  if (!presets) return null;
+  if (platform === state.platform && kind === state.kind && presets.includes(state.size)) return state.size;
+  return presets[0];
+}
 const images = new Map();
 let avatarKey = "",
   avatarPending = null,
@@ -321,10 +317,12 @@ function fitBlock(text,rect,style,ceiling){
   measurement.font=font(style,1);
   return {px:1,step:1.13,lines:wrap(text,rect.w)};
 }
-export function layout(state,size=state.size,kind=state.kind,platform=state.platform){
+export function layout(state,size=state.size,kind=state.kind,platform=state.platform,singleFrame=false){
   const [w,h]=sizes[size]||sizes.Square,style=styles.find(s=>s.id===state.style)||styles[0];
   const zone=safeZone(platform,kind,size),rects=rectangles(w,h,zone,state.attachment);
-  const blocks=pointBlocks(state.text?.trim()||"Your post starts here.",kind);
+  if (kind === "Reel") rects.textRect = reelTextRect(rects.textRect, state.motion);
+  const copy = state.text?.trim() || "Your post starts here.";
+  const blocks = singleFrame ? [copy] : pointBlocks(copy,kind);
   const occurrences=new Map(),pages=[],metrics=[];
   for(const text of blocks){
     const ceiling=Math.min(w,h)*(text.length<65?.12:text.length<160?.088:.066);
@@ -340,7 +338,7 @@ function drawGuide(c,plan){
   c.strokeStyle="#fff";c.lineWidth=Math.max(2,w/430);c.setLineDash([w*.012,w*.008]);
   c.strokeRect(safe.x,safe.y,safe.w,safe.h);c.restore();
 }
-export function render(canvas,state,plan=layout(state),index=0,fade=1,output=null,guide=false){
+export function render(canvas,state,plan=layout(state),index=0,fade=1,output=null,guide=false,elapsed=null){
   const {w,h,safe,headerH,footerH,mediaRect,textRect,style,pages}=plan;
   const ow=output?.[0]||output?.w||output?.width||w,oh=output?.[1]||output?.h||output?.height||h;
   if(canvas.width!==ow)canvas.width=ow;
@@ -361,7 +359,14 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   const {px,step}=plan.metrics[i],lines=pages[i];
   c.font=font(style,px);c.textBaseline="top";
   const start=textRect.y+(textRect.h-step*lines.length)/2;
-  lines.forEach((line,n)=>c.fillText(line,textRect.x,start+n*step,textRect.w));
+  if (plan.kind === "Reel") {
+    drawReelText(c, {
+      rect: textRect, lines, step, start, px, style, motion: state.motion,
+      elapsed, duration: durationFor(state, plan.metrics[i].key),
+    });
+  } else {
+    lines.forEach((line,n)=>c.fillText(line,textRect.x,start+n*step,textRect.w));
+  }
   if(mediaRect&&state.attachment?.element){
     const e=state.attachment.element;
     if(typeof e.readyState!=="number"||e.readyState>=2)c.drawImage(e,mediaRect.x,mediaRect.y,mediaRect.w,mediaRect.h);

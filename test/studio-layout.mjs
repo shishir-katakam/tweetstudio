@@ -147,3 +147,48 @@ test('4K landscape and vertical frames actually contain the attached image', {
     assert.ok(pixel[0] > 240 && pixel[1] < 15 && pixel[2] > 240, 'Attachment missing from ' + size);
   }
 });
+
+test('resizing and multi-format packs use the destination preset', async () => {
+  const { targetSize, ratios } = await import('../public/studio/render.js');
+  const square = { ...state, size: 'Square' };
+  assert.deepEqual(
+    ['Instagram','LinkedIn','X','Pinterest'].map(p => ratios[platforms[p].Post[0]]),
+    ['4:5','1.91:1','16:9','2:3'],
+  );
+  assert.equal(targetSize(square, 'Instagram', 'Post'), 'Square');
+  assert.equal(targetSize(square, 'LinkedIn', 'Post'), 'Wide');
+  assert.equal(targetSize(square, 'Instagram', 'Carousel'), 'Portrait');
+  assert.equal(targetSize(square, 'YouTube', 'Post'), null);
+});
+test('SRT follows per-slide timing and preserves complete bullets', async () => {
+  const { subtitleFile } = await import('../public/studio/creator-tools.js');
+  const reel = { ...state, kind: 'Reel', size: 'Vertical', seconds: 1.5 };
+  const plan = layout(reel);
+  reel.durations = { [plan.metrics[0].key]: .5 };
+  const cues = subtitleFile(reel, plan).trim().split('\r\n\r\n');
+  assert.equal(cues.length, plan.pages.length);
+  assert.match(cues[0], /00:00:00,000 --> 00:00:00,500/);
+  assert.match(cues[1], /00:00:00,500 --> 00:00:02,000/);
+  assert.ok(cues[2].includes('instead of Nvidia GPUs.'));
+});
+test('every motion finishes with the complete text at the shortest duration', async () => {
+  const { drawReelText, motions } = await import('../public/studio/motion.js');
+  for (const motion of motions) {
+    const drawn = [];
+    const ctx = new Proxy({ globalAlpha: 1, fillText: value => drawn.push(value) }, {
+      get: (target, key) => key in target ? target[key] : () => {},
+    });
+    drawReelText(ctx, {
+      rect: { x:20, y:30, w:800, h:600 }, lines:['First line','Second line'], start:50,
+      step:60, px:54, style:{color:'#fff',base:'#111'}, motion:motion.id,
+      elapsed:.2, duration:.5,
+    });
+    assert.deepEqual(drawn, ['First line','Second line'], motion.name);
+  }
+});
+test('a multi-sentence cover stays in a single frame', () => {
+  const cover = { ...state, kind: 'Reel', text: 'Two ideas. One cover.', size: 'Vertical' };
+  const plan = layout(cover, cover.size, cover.kind, cover.platform, true);
+  assert.equal(plan.pages.length, 1);
+  assert.equal(plan.pages[0].join(' '), cover.text);
+});
