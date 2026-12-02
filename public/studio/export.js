@@ -1,4 +1,4 @@
-import { dimensions, durationFor, layout, render, platforms } from "./render.js";
+import { dimensions, durationFor, layout, render, platforms, targetSize } from "./render.js?v=motion1";
 import { openAttachment, releaseAttachment } from "./media.js";
 const utf = new TextEncoder();
 export function download(blob, name) {
@@ -11,7 +11,7 @@ export function download(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 90000);
 }
-function raster(canvas, type = "image/png") {
+export function raster(canvas, type = "image/png") {
   return new Promise((ok, no) =>
     canvas.toBlob(
       (b) =>
@@ -187,7 +187,7 @@ async function video(canvas,state,plan,signal,progress,output,audio) {
         asset.element.muted=false;
       }
     }
-    render(canvas,state,plan,0,1,output);
+    render(canvas,state,plan,0,1,output,false,0);
     stream=canvas.captureStream(24);
     if(mix)for(const t of mix.stream.getAudioTracks())stream.addTrack(t);
     recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.max(5000000,canvas.width*canvas.height*3),...(mix?{audioBitsPerSecond:128000}:{})});
@@ -213,7 +213,7 @@ async function video(canvas,state,plan,signal,progress,output,audio) {
           if(t>=runtime){clearInterval(timer);if(recorder.state!=="inactive")recorder.stop();return;}
           while(frame+1<ends.length && t>=ends[frame])frame++;
           const age=t-(frame?ends[frame-1]:0);
-          render(canvas,state,plan,frame,.74+.26*Math.min(1,age/300),output);
+          render(canvas,state,plan,frame,1,output,false,age/1000);
           const left=Math.ceil((runtime-t)/1000);
           if(last!==left){last=left;progress("Recording reel · "+left+"s left");}
         }catch(e){no(e);}
@@ -256,7 +256,7 @@ export async function exportSet(state,targets,signal,progress,allFormats=false){
       signal.throwIfAborted();
       const available=platforms[platform]?.[kind];
       if(!available?.length)continue;
-      const size=platform===state.platform && available.includes(state.size)?state.size:available[0];
+      const size=targetSize(state,platform,kind);
       const quality=state.quality||"Standard", key=[platform,kind,size,quality,state.style].join("|");
       if(seen.has(key))continue;
       seen.add(key);

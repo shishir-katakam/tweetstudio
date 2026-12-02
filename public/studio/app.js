@@ -1,14 +1,16 @@
 import {
   styles,
   platforms,
-  sizes, dimensions, durationFor,
+  sizes, dimensions, durationFor, ratios, targetSize,
   thumbnail,
   loadArt,
   loadAvatar,
   layout,
   render,
-} from "./render.js";
-import { exportSet, videoType } from "./export.js";
+} from "./render.js?v=motion1";
+import { exportSet, videoType } from "./export.js?v=motion1";
+import { motions } from "./motion.js";
+import { setupCreatorTools } from "./creator-tools.js";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -68,7 +70,8 @@ const defaultState = {
   handle: "@studionotes",
   platform: "Instagram",
   kind: "Post",
-  size: "Square",
+  size: platforms.Instagram.Post[0],
+  motion: "fade",
   style: "cobalt",
   sample: true, seconds:3, durations:{}, quality:"Standard",includeAudio:true,
 };
@@ -141,8 +144,8 @@ function mode(m) {
     $("import").disabled = false;
   }
 }
-let ticket=0,previewTimer=0;
-function halt(){clearInterval(previewTimer);previewTimer=0;state.attachment?.element?.pause?.();$('play').textContent='Play reel'}
+let ticket=0,previewTimer=0,slideElapsed=null;
+function halt(){slideElapsed=null;clearInterval(previewTimer);previewTimer=0;state.attachment?.element?.pause?.();$('play').textContent='Play reel'}
 function resetAsset(){halt();ticket++;releaseAttachment(state.attachment);delete state.attachment;$('file').value='';$('assetStatus').textContent=''}
 async function attach(file){
   const n=++ticket;$('assetStatus').textContent='Opening media…';
@@ -164,8 +167,10 @@ function sourceMedia(){
     }))
   })
 }
-function redraw(){render(canvas,state,plan,page,1,null,$('safeGuides').checked)}
+function redraw(){render(canvas,state,plan,page,1,null,$('safeGuides').checked,slideElapsed)}
 function settings(){
+  $("motionOptions").hidden = state.kind !== "Reel";
+  for (const button of $("motionChoices").children) button.setAttribute("aria-pressed", button.dataset.motion === (state.motion || "fade"));
   $('timing').hidden=$('play').hidden=state.kind!=='Reel';$('quality').value=state.quality;
   const a=state.attachment;$('assetRow').hidden=!a;$('mediaName').textContent=a?.name||'';
   $('audioRow').hidden=a?.type!=='video';$('audio').checked=state.includeAudio;
@@ -190,8 +195,13 @@ $('play').onclick=async()=>{
   if(previewTimer){halt();return}const a=state.attachment;
   if(a?.type==='video'){try{a.element.currentTime=0;a.element.loop=true;await a.element.play()}catch{notice('Could not play the clip.');return}}
   let sum=0;const ends=plan.metrics.map(m=>sum+=durationFor(state,m.key)*1000),start=performance.now();
-  page=0;paint();$('play').textContent='Pause';
-  previewTimer=setInterval(()=>{const i=ends.findIndex(t=>t>performance.now()-start);if(i<0){halt();page=0;paint()}else if(page!==i){page=i;paint()}else redraw()},50);
+  page=0;slideElapsed=0;paint();$('play').textContent='Pause';
+  previewTimer=setInterval(()=>{
+    const elapsed=performance.now()-start, i=ends.findIndex(t=>t>elapsed);
+    if(i<0){halt();page=0;paint();return}
+    slideElapsed=(elapsed-(i?ends[i-1]:0))/1000;
+    if(page!==i){page=i;paint()}else redraw();
+  },40);
 };
 
 function paint() {
@@ -228,7 +238,7 @@ function sync() {
   const preset = platforms[state.platform][state.kind];
   if (!preset.includes(state.size)) state.size = preset[0];
   $("size").replaceChildren(
-    ...preset.map((k) => new Option(k + " · " + sizes[k].join(" × "), k)),
+    ...preset.map((k) => new Option(k + " · " + ratios[k] + " · " + sizes[k].join(" × ") + (k === preset[0] ? " · Default" : ""), k)),
   );
   $("size").value = state.size;
   const pi = icon(state.platform === "Instagram" ? "instagram" : "globe");
@@ -282,13 +292,17 @@ document
 document.querySelectorAll("[data-kind]").forEach(
   (b) =>
     (b.onclick = () => {
+      if (state.kind === b.dataset.kind) return;
       state.kind = b.dataset.kind;
+      if (!platforms[state.platform][state.kind]) state.platform = Object.keys(platforms).find(p => platforms[p][state.kind]);
+      state.size = platforms[state.platform][state.kind][0];
       page = 0;
       sync();
     }),
 );
 $("platform").onchange = (e) => {
   state.platform = e.target.value;
+  state.size = platforms[state.platform][state.kind][0];
   page = 0;
   sync();
 };
@@ -544,7 +558,7 @@ $("export").onclick = () => {
     elt(
       "p",
       kind === "Reel"
-        ? "Export a 9:16 video in " +
+        ? "Export a video in " +
             (videoType().includes("mp4") ? "MP4" : "WebM when supported") +
             ". Keep this tab visible during recording."
         : "Choose the platforms to include. Multiple files download together as a ZIP.",
@@ -557,17 +571,13 @@ $("export").onclick = () => {
     input.checked = p === state.platform;
     input.value = p;
     checks.push(input);
-    const preset = platforms[p][kind],
-      size =
-        p === state.platform && preset.includes(state.size)
-          ? state.size
-          : preset[0];
+    const size = targetSize(state,p,kind);
     l.append(
       input,
       document.createTextNode(
         p +
           " · " +
-          dimensions(size,state.quality).join(" × ") +
+          ratios[size] + " · " + dimensions(size,state.quality).join(" × ") +
           (p === "LinkedIn" && kind === "Carousel" ? " · PDF" : ""),
       ),
     );
@@ -620,6 +630,30 @@ $("export").onclick = () => {
   status.setAttribute("role", "status");
   b.append(status, go);
 };
+for (const motion of motions) {
+  const button = btn("", () => {
+    halt();
+    state.motion = motion.id;
+    paint();
+    $("play").click();
+  }, "motion-choice");
+  button.dataset.motion = motion.id;
+  button.append(elt("strong", motion.name), elt("small", motion.detail));
+  $("motionChoices").append(button);
+}
+setupCreatorTools({
+  getProject: () => ({ state, plan, page }),
+  openTool: (title) => { halt(); redraw(); return open(title); },
+  applySize: (platform,size) => {
+    state.platform=platform;
+    state.size=size;
+    page=0;
+    modal.close();
+    sync();
+    notice(platform + " · " + ratios[size] + " applied");
+  },
+  elt, btn, notice,
+});
 const entry = new URLSearchParams(location.search).get("tool");
 const presets = {
   "tweet-to-reel": ["Instagram", "Reel", "Vertical"],

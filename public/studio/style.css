@@ -883,3 +883,28 @@ footer nav {
   }
 }
 .previewbar,.timings,#assetRow,.checkline{display:flex;align-items:center;gap:10px}.previewbar{padding:9px 15px;justify-content:space-between;border-top:1px solid #dadde4}.checkline{font-size:13px;margin:0}.controls .checkline input,.checkline input{width:auto;accent-color:#455eff}.mediaoptions{border-top:1px solid #dee1e8;padding-top:13px}.controls .mediaoptions{margin-top:16px}.mediaoptions summary{font-weight:650}.mediaoptions small{font-weight:400;margin-left:5px}.timings>div{flex:1;min-width:0}.fieldnote{font-size:13px;line-height:1.5;margin:6px 0;color:#647080}.stage canvas{max-height:clamp(300px,46vh,530px)}#fitNote{padding:0 15px}#assetRow{justify-content:space-between;font-size:13px}#mediaName{overflow-wrap:anywhere}.cards{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr))}@media(max-width:620px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.stage canvas{max-height:390px}}
+
+.creator-tools { margin: 2rem 0; scroll-margin-top: 1.2rem; }
+.creator-tools h2 { margin-bottom: .8rem; }
+.tool-grid, .motion-choices, .resize-grid { display: grid; gap: .65rem; }
+.tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tool-grid button, .motion-choice, .resize-option {
+  border: 1px solid #8b93a766; border-radius: .75rem; text-align: left; color: inherit;
+  display: grid; gap: .25rem; padding: .85rem; align-content: start;
+}
+.tool-grid button:hover, .motion-choice:hover, .resize-option:hover { border-color: #6779ff; }
+.tool-grid .ico { margin-bottom: .4rem; }
+.tool-grid small, .motion-choice small, .resize-option small { font-size: .77rem; opacity: .85; }
+.motion-choices { grid-template-columns: 1fr 1fr; margin: .65rem 0 .25rem; }
+.motion-choice { padding: .65rem; }
+.motion-choice[aria-pressed="true"] { outline: 2px solid #7480ff; outline-offset: -2px; }
+.resize-grid { grid-template-columns: repeat(2, minmax(0,1fr)); margin: .75rem 0; }
+.mini-frame { height: 88px; display: grid; place-items: center; margin-bottom: .3rem; }
+.mini-frame canvas { display: block; max-width: 100%; max-height: 88px; width: auto; height: auto; }
+.cover-preview { display: block; margin: .75rem auto; max-height: 32vh; max-width: 100%; width: auto; }
+.srt-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow: auto; padding: .75rem; border: 1px solid #8b93a766; border-radius: .5rem; }
+@media (max-width: 640px) {
+  .tool-grid { grid-template-columns: 1fr; }
+  .tool-grid button { grid-template-columns: auto 1fr; column-gap: .75rem; }
+  .tool-grid .ico { grid-row: span 2; align-self: center; margin: 0; }
+}

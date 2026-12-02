@@ -25,7 +25,7 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/studio/mark.svg" />
-    <link rel="stylesheet" href="/studio/style.css" />
+    <link rel="stylesheet" href="/studio/style.css?v=motion1" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -35,7 +35,7 @@
         "url": "https://tweet.endiidishishir.qzz.io/"
       }
     </script>
-    <script type="module" src="/studio/app.js"></script>
+    <script type="module" src="/studio/app.js?v=motion1"></script>
   <link rel="stylesheet" href="/studio/dark.css">
     <script src="/studio/theme.js"></script>
   </head>
@@ -58,6 +58,7 @@
         </nav>
         <div class="rule"></div>
         <p class="eyelabel">Tools</p>
+        <a class="nav" href="#creatorTools"><i data-i="sliders"></i>Creator tools</a>
         <a class="nav" href="/classic"><i data-i="film"></i>Media composer</a>
         <div class="railfoot">
           <button class="nav" id="help">
@@ -160,6 +161,10 @@
                 <label id="audioRow" class="checkline" hidden><input id="audio" type="checkbox" checked>Include clip audio in reels</label>
                 <div id="sourceMedia"></div><p role="status" class="fieldnote" id="assetStatus"></p>
               </details>
+              <section id="motionOptions" hidden>
+                <hr><h3>Reel motion studio</h3>
+                <div id="motionChoices" class="motion-choices" role="group" aria-label="Reel motion style"></div>
+              </section>
               <div id="timing" hidden><hr><h3>Reel timing</h3><div class="timings"><div><label for="seconds">Default seconds</label><input type="number" min="0.5" max="60" step="0.1" id="seconds"></div><div><label id="slideLabel" for="perSlide">This slide</label><input type="number" min="0.5" max="60" step="0.1" id="perSlide"></div></div><p class="fieldnote" id="runtime"></p></div>
             </div>
           </section>
@@ -193,6 +198,14 @@
             </div>
           </section>
         </div>
+        <section class="creator-tools" id="creatorTools" aria-labelledby="toolsHeading">
+          <h2 id="toolsHeading">Creator tools</h2>
+          <div class="tool-grid">
+            <button type="button" id="resizeTool"><i data-i="ratio"></i><strong>Platform resizer</strong><small>Compare frames and switch canvas</small></button>
+            <button type="button" id="coverTool"><i data-i="frame"></i><strong>Cover maker</strong><small>Design a reel cover and save a PNG</small></button>
+            <button type="button" id="subtitleTool"><i data-i="type"></i><strong>Subtitle exporter</strong><small>Download timed captions as SRT</small></button>
+          </div>
+        </section>
         <section id="templates">
           <div class="galleryhead">
             <div>
