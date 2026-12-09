@@ -1302,14 +1302,26 @@ async function remoteImageDataUrl(src){
     });
   }catch{return ''}
 }
-async function getTextPost(){
+async function getTextPost(seedPhoto=""){
   const text=document.getElementById('textInput').value.trim();
   if(!text) throw new Error('Paste some text first.');
   const author=document.getElementById('textAuthor').value.trim()||'Your Account';
   let handle=document.getElementById('textHandle').value.trim()||'@youraccount';
   if(handle && !handle.startsWith('@')) handle='@'+handle;
   const avatarSrc=document.getElementById('textAvatar').value.trim();
-  const avatar=avatarSrc ? await remoteImageDataUrl(avatarSrc) : '';
+  const { localPhoto, profilePhoto } = await import("./profile.js");
+  const file = document.getElementById("classicPhoto").files[0];
+  const platform = document.getElementById("classicPlatform").value;
+  const status = document.getElementById("classicPhotoStatus");
+  let avatar = /^data:image\/(jpeg|png|webp|avif|gif);base64,/.test(seedPhoto) ? seedPhoto : "";
+  status.textContent = "";
+  if (file) avatar = await localPhoto(file);
+  else if (avatarSrc) avatar = await remoteImageDataUrl(avatarSrc);
+  else if (!avatar && document.getElementById("textHandle").value.trim() && platform !== "Other") {
+    try { avatar = await profilePhoto(platform, handle); }
+    catch { status.textContent = "Public photo unavailable. Upload a profile photo to use it in your design."; }
+  }
+  if (avatar) status.textContent = "Author photo ready.";
   return {authorName:author,handle,avatar,text,media:[],source:'text'};
 }
 function getExportSize(){return Number(document.getElementById('resolution')?.value||7680)}
@@ -1648,9 +1660,10 @@ async function receiveStudioInput(){
     document.getElementById('textInput').value=seed.text;
     document.getElementById('textAuthor').value=String(seed.author||'');
     document.getElementById('textHandle').value=String(seed.handle||'');
-    const data=await getTextPost();
+    document.getElementById("classicPlatform").value = seed.authorPlatform || "X";
+    const data=await getTextPost(seed.avatar);
     if(typeof seed.sourceUrl==='string' && /^https:\/\/x\.com\/[a-zA-Z0-9_]{1,15}\/status\/\d{1,20}$/.test(seed.sourceUrl)){
-      try{const original=await getTweet(seed.sourceUrl);data.media=original.media;data.avatar=original.avatar}catch{}
+      try{const original=await getTweet(seed.sourceUrl);data.media=original.media;if(!data.avatar && data.handle.toLowerCase()===original.handle?.toLowerCase())data.avatar=original.avatar}catch{}
     }
     await generateFromData(data,document.getElementById('generateTextBtn'));
   }catch{showError('Open the source link or paste your text to begin.')}

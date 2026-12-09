@@ -18,7 +18,7 @@ function preview(canvas, state, plan, index) {
   const scale = 440 / Math.max(plan.w, plan.h);
   render(canvas, state, plan, index, 1, [Math.round(plan.w * scale), Math.round(plan.h * scale)]);
 }
-export function setupCreatorTools({ getProject, openTool, applySize, elt, btn, notice }) {
+export function setupCreatorTools({ photoReady, getProject, openTool, applySize, elt, btn, notice }) {
   document.getElementById("resizeTool").onclick = () => {
     const { state, page } = getProject(), box = openTool("Platform resizer");
     const grid = elt("div", undefined, "resize-grid");
@@ -37,7 +37,8 @@ export function setupCreatorTools({ getProject, openTool, applySize, elt, btn, n
     box.append(elt("p", "Choose a frame to apply it to this design."), grid);
   };
 
-  document.getElementById("coverTool").onclick = () => {
+  document.getElementById("coverTool").onclick = async () => {
+    await photoReady();
     const { state, plan: original, page } = getProject(), box = openTool("Reel cover maker");
     const label = elt("label", "Cover headline"), headline = elt("textarea", undefined, "dialoginput");
     headline.id = label.htmlFor = "cover-headline";

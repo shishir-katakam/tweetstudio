@@ -35,7 +35,7 @@
         "url": "https://tweet.endiidishishir.qzz.io/"
       }
     </script>
-    <script type="module" src="/studio/app.js?v=motion1"></script>
+    <script type="module" src="/studio/app.js?v=profile2"></script>
   <link rel="stylesheet" href="/studio/dark.css">
     <script src="/studio/theme.js"></script>
   </head>
@@ -125,9 +125,19 @@
                 <details>
                   <summary>Author details</summary>
                   <label for="author">Display name</label
-                  ><input id="author" maxlength="52" /><label for="handle"
-                    >Handle</label
-                  ><input id="handle" maxlength="48" />
+                  ><input id="author" maxlength="52" /><label for="authorPlatform">Author platform</label>
+                  <select id="authorPlatform"></select>
+                  <label for="handle">Public username</label>
+                  <input id="handle" maxlength="100" placeholder="@username" autocapitalize="none" spellcheck="false">
+                  <div class="author-photo">
+                    <img id="authorThumb" hidden width="40" height="40" alt="Author profile photo">
+                    <small id="photoStatus" role="status">Enter a handle to load its public photo.</small>
+                    <button type="button" id="retryPhoto" class="textbtn" hidden>Retry lookup</button>
+                  </div>
+                  <label for="photoFile">Upload a profile photo</label>
+                  <input type="file" id="photoFile" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
+                  <label class="checkline"><input type="checkbox" id="rememberPhoto" checked>Remember uploaded photo for this handle on this device</label>
+                  <button type="button" id="forgetPhoto" class="textbtn">Forget remembered photo</button>
                 </details>
               </div>
               <p id="message" role="status" hidden></p>

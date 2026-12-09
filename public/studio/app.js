@@ -1,3 +1,4 @@
+import { authorPlatforms, publicHandle, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js";
 import {
   styles,
   platforms,
@@ -10,7 +11,7 @@ import {
 } from "./render.js?v=motion1";
 import { exportSet, videoType } from "./export.js?v=motion1";
 import { motions } from "./motion.js";
-import { setupCreatorTools } from "./creator-tools.js";
+import { setupCreatorTools } from "./creator-tools.js?v=profile2";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -220,7 +221,121 @@ function paint() {
     ? "Sample design"
     : styles.find((s) => s.id === state.style).name;
 }
+let photoTimer, photoJob, photoController, photoVersion = 0, queuedPhoto;
+function resetPhotoWork() {
+  clearTimeout(photoTimer);
+  photoVersion++;
+  photoController?.abort();
+  photoJob = queuedPhoto = null;
+  $("photoFile").value = "";
+  $("retryPhoto").hidden = true;
+}
+function showPhoto(message, retry = false) {
+  const thumb = $("authorThumb");
+  if (state.avatar && /^data:image\//.test(state.avatar)) {
+    thumb.src = state.avatar;
+    thumb.hidden = false;
+  } else {
+    thumb.hidden = true;
+    thumb.removeAttribute("src");
+  }
+  $("photoStatus").textContent = message;
+  $("retryPhoto").hidden = !retry;
+}
+function applyPhoto(work, loading, isUpload = false) {
+  const version = photoVersion;
+  const signal = (photoController = new AbortController()).signal;
+  showPhoto(loading);
+  photoJob = (async () => {
+    try {
+      const data = await work(signal);
+      if (version !== photoVersion) return;
+      if (!data || !await loadAvatar(data)) throw Error("Could not read this picture. Try another photo.");
+      if (version !== photoVersion) return;
+      state.avatar = data;
+      state.sample = false;
+      showPhoto(isUpload ? "Uploaded photo ready." : "Profile photo ready.");
+      paint();
+    } catch (error) {
+      if (version === photoVersion) showPhoto(error.message, !!publicHandle(state.handle) && state.authorPlatform !== "Other");
+    }
+  })();
+  return photoJob;
+}
+function prepareProfile(immediate = false) {
+  resetPhotoWork();
+  state.avatar = "";
+  const platform = state.authorPlatform || state.platform;
+  const handle = publicHandle(state.handle);
+  showPhoto(platform === "Other" ? "Upload a photo for this account." : !handle ? "Enter the public username or upload a photo." : "Looking up public profile photo…");
+  if (!handle) return;
+  state.authorPlatform = platform;
+  queuedPhoto = () => applyPhoto(signal => profilePhoto(platform, handle, signal), "Looking up public profile photo…");
+  if (immediate) void photoReady();
+  else photoTimer = setTimeout(photoReady, 650);
+}
+async function photoReady() {
+  clearTimeout(photoTimer);
+  if (queuedPhoto) {
+    const start = queuedPhoto;
+    queuedPhoto = null;
+    start();
+  }
+  if (photoJob) await photoJob;
+  if (state.avatar) await loadAvatar(state.avatar);
+}
+function restorePhoto() {
+  resetPhotoWork();
+  if (state.avatar) {
+    if (/^https:\/\//.test(state.avatar)) {
+      const old = state.avatar;
+      state.avatar = "";
+      applyPhoto(async signal => {
+        const r = await fetch("/api/asset?" + new URLSearchParams({url:old}), {signal});
+        if (!r.ok) return profilePhoto(state.authorPlatform || state.platform, state.handle, signal);
+        return localPhoto(await r.blob());
+      }, "Loading saved photo…");
+    } else showPhoto("Profile photo ready.");
+  } else if (state.handle && !["@yourhandle","@studionotes"].includes(state.handle)) prepareProfile(true);
+  else showPhoto("Enter a handle to load its public photo.");
+}
+$("authorPlatform").replaceChildren(...authorPlatforms.map(p => new Option(p, p)));
+$("authorPlatform").onchange = () => {
+  state.authorPlatform = $("authorPlatform").value;
+  if (state.sample) { state.handle = ""; $("handle").value = ""; }
+  prepareProfile();
+  paint();
+};
+$("handle").onblur = () => { if (queuedPhoto) void photoReady(); };
+$("retryPhoto").onclick = () => { prepareProfile(true); paint(); };
+$("photoFile").onchange = () => {
+  const file = $("photoFile").files[0];
+  if (!file) return;
+  resetPhotoWork();
+  state.authorPlatform ||= state.platform;
+  const owner = state.authorPlatform, handle = state.handle, remember = $("rememberPhoto").checked;
+  applyPhoto(async () => {
+    const data = await localPhoto(file);
+    if (remember) await rememberPhoto(owner, handle, data).catch(() => notice("Photo works in this design. Browser storage is unavailable."));
+    return data;
+  }, "Preparing uploaded photo…", true);
+};
+
+$("forgetPhoto").onclick = async () => {
+  const platform = state.authorPlatform || state.platform, handle = state.handle;
+  if (!publicHandle(handle)) { notice("Enter the handle to forget."); return; }
+  resetPhotoWork();
+  try {
+    await forgetPhoto(platform, handle);
+    if ((state.authorPlatform || state.platform) === platform && state.handle === handle) {
+      state.avatar = "";
+      showPhoto("Remembered photo cleared.", platform !== "Other");
+      paint();
+    }
+  } catch { notice("Browser storage is unavailable."); }
+};
 function sync() {
+  $("authorPlatform").value = state.authorPlatform || state.platform;
   halt();sourceMedia();
   if (state.avatar)
     loadAvatar(state.avatar).then((ok) => {
@@ -324,6 +439,10 @@ for (const [id, key] of [
       $("handle").value = state.handle;
     }
     halt();state[key] = e.target.value;
+    if (key === "handle") {
+      state.authorPlatform ||= $("authorPlatform").value;
+      prepareProfile();
+    }
     state.sample = false;
     page = 0;
     paint();
@@ -392,12 +511,14 @@ $("importForm").onsubmit = async (e) => {
       author: String(d.authorName || ""),
       handle: String(d.handle || ""),
       avatar: d.avatar || "",
+      authorPlatform: "X",
       sourceUrl: "https://x.com/" + (match[1] || "i") + "/status/" + match[2],
       sample: false,
     });
     page = 0;
     mode("text");
     sync();
+    restorePhoto();
     notice("Post imported");
   } catch (err) {
     if (n === importRun) msg(err.message);
@@ -461,6 +582,7 @@ $("save").onclick = () => {
       return;
     }
     if(saving)return;saving=true;
+    await photoReady();
     const id=crypto.randomUUID(),{attachment,...snapshot}=state;
     try {
       if(attachment)await draftMedia(id,'put',attachment.file);
@@ -499,6 +621,8 @@ function saved() {
         catch{notice('The saved media is unavailable. Opening text and settings.')}
         resetAsset();
         state = { ...defaultState, ...d.state,attachment:media };
+        if (!state.authorPlatform && state.sourceUrl) state.authorPlatform = "X";
+        restorePhoto();
         if(media)$("mediaOptions").open=true;
         page = 0;
         mode("text");
@@ -607,6 +731,8 @@ $("export").onclick = () => {
         const ctrl = new AbortController();
         job = ctrl;
         try {
+          await photoReady();
+          ctrl.signal.throwIfAborted();
           await exportSet(
             { ...state },
             selected,
@@ -642,6 +768,7 @@ for (const motion of motions) {
   $("motionChoices").append(button);
 }
 setupCreatorTools({
+  photoReady,
   getProject: () => ({ state, plan, page }),
   openTool: (title) => { halt(); redraw(); return open(title); },
   applySize: (platform,size) => {
@@ -683,6 +810,8 @@ document.addEventListener("click", (e) => {
         author: state.author,
         handle: state.handle,
         sourceUrl: state.sourceUrl || "",
+        authorPlatform: state.authorPlatform || state.platform,
+        avatar: state.avatar || "",
       }),
     );
     e.preventDefault();
