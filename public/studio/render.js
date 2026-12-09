@@ -1,7 +1,9 @@
+import { editions, drawEdition, splitEdition } from "./editions.js";
 import { drawReelText, reelTextRect } from "./motion.js";
 import { safeZone } from "./zones.js";
 import { extraStyles, drawTheme } from "./themes.js";
 export const styles = [
+  ...editions,
   {
     id: "cobalt",
     name: "Cobalt Wave",
@@ -121,6 +123,7 @@ export function loadAvatar(raw) {
   if (raw === avatarKey) return avatarPending || Promise.resolve(false);
   avatarKey = raw;
   avatarImage = null;
+  avatarPending = null;
   if (
     typeof raw !== "string" ||
     !/^data:image\/(?:jpeg|png|webp|avif|gif);base64,/.test(raw)
@@ -160,6 +163,7 @@ const styleIds=new Set(extraStyles.map(s=>s.id));
 function background(c, s, w, h) {
   c.fillStyle = s.base;
   c.fillRect(0, 0, w, h);
+  if (s.edition) return;
   if (styleIds.has(s.id)) { c.save(); drawTheme(c,s,w,h); c.restore(); return; }
   if (images.has(s.art)) {
     c.drawImage(images.get(s.art), 0, 0, w, h);
@@ -201,23 +205,15 @@ function star(c, x, y, r, color) {
   }
   c.restore();
 }
-export function thumbnail(canvas, s) {
-  const w = 520,
-    h = 222;
-  canvas.width = w;
-  canvas.height = h;
-  const c = canvas.getContext("2d");
-  background(c, s, w, h);
-  c.fillStyle = s.color;
-  c.font = "bold 10px monospace";
-  c.fillText("STUDIO NOTES", 23, 30);
-  c.font = font(s, 47);
-  const words = s.title.split(" ");
-  const split = Math.ceil(words.length / 2);
-  c.fillText(words.slice(0, split).join(" "), 22, 105);
-  c.fillText(words.slice(split).join(" "), 22, 151);
-  c.font = "11px monospace";
-  c.fillText("01 / 01", 23, h - 15);
+export function thumbnail(canvas, style, orientation = "landscape") {
+  const portrait = orientation === "portrait";
+  const width = portrait ? 480 : 600, height = portrait ? 600 : 420;
+  const state = {
+    style:style.id, text:style.title, author:"Studio Notes", handle:"@studionotes",
+    size:portrait ? "Portrait" : "Landscape", kind:"Post", platform:"Instagram",
+  };
+  const plan = layout(state, state.size, state.kind, state.platform, true, [width,height]);
+  render(canvas,state,plan,0,1,[width,height]);
 }
 
 export function dimensions(size,quality) {
@@ -317,15 +313,20 @@ function fitBlock(text,rect,style,ceiling){
   measurement.font=font(style,1);
   return {px:1,step:1.13,lines:wrap(text,rect.w)};
 }
-export function layout(state,size=state.size,kind=state.kind,platform=state.platform,singleFrame=false){
-  const [w,h]=sizes[size]||sizes.Square,style=styles.find(s=>s.id===state.style)||styles[0];
+export function layout(state,size=state.size,kind=state.kind,platform=state.platform,singleFrame=false,frameDimensions=null){
+  const [w,h]=frameDimensions||sizes[size]||sizes.Square,style=styles.find(s=>s.id===state.style)||styles[0];
   const zone=safeZone(platform,kind,size),rects=rectangles(w,h,zone,state.attachment);
-  if (kind === "Reel") rects.textRect = reelTextRect(rects.textRect, state.motion);
   const copy = state.text?.trim() || "Your post starts here.";
   const blocks = singleFrame ? [copy] : pointBlocks(copy,kind);
+  if (style.edition) {
+    const longest = blocks.reduce((length, text) => Math.max(length,text.length), 0);
+    Object.assign(rects, splitEdition(rects.textRect,w,h,longest,!!rects.mediaRect));
+  }
+  if (kind === "Reel") rects.textRect = reelTextRect(rects.textRect, state.motion);
   const occurrences=new Map(),pages=[],metrics=[];
   for(const text of blocks){
-    const ceiling=Math.min(w,h)*(text.length<65?.12:text.length<160?.088:.066);
+    const headline = style.edition && text.length < 65 ? .245 : .12;
+    const ceiling=Math.min(w,h)*(text.length<65?headline:text.length<160?.088:.066);
     const {lines,px,step}=fitBlock(text,rects.textRect,style,ceiling);
     pages.push(lines);metrics.push({key:slideKey(text,occurrences),px,step});
   }
@@ -345,6 +346,7 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   if(canvas.height!==oh)canvas.height=oh;
   const c=canvas.getContext("2d");
   c.save();c.setTransform(ow/w,0,0,oh/h,0,0);background(c,style,w,h);
+  if (style.edition) drawEdition(c,style,plan.artRect,ow/w,oh/h);
   const i=Math.max(0,Math.min(index,pages.length-1));
   c.fillStyle=style.color;c.strokeStyle=style.color;c.globalAlpha=fade;
   c.textAlign="left";c.textBaseline="middle";
@@ -358,7 +360,8 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   c.font=headerH*.29+"px Arial";c.fillText(state.handle||"@studionotes",nameX,ay+headerH*.21,nameW);
   const {px,step}=plan.metrics[i],lines=pages[i];
   c.font=font(style,px);c.textBaseline="top";
-  const start=textRect.y+(textRect.h-step*lines.length)/2;
+  const offset=(textRect.h-step*lines.length)*(style.edition ? .14 : .5);
+  const start=textRect.y+Math.max(0,offset);
   if (plan.kind === "Reel") {
     drawReelText(c, {
       rect: textRect, lines, step, start, px, style, motion: state.motion,
@@ -374,7 +377,7 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   const fy=safe.y+safe.h-footerH;
   c.globalAlpha=.76*fade;c.lineWidth=Math.min(w,h)*.0015;c.beginPath();c.moveTo(safe.x,fy);c.lineTo(safe.x+safe.w,fy);c.stroke();
   c.textBaseline="middle";c.font="bold "+footerH*.39+"px monospace";
-  c.fillText((state.author||"Studio Notes").toUpperCase(),safe.x,fy+footerH*.58,safe.w*.65);
+  c.fillText((style.edition ? style.name : state.author||"Studio Notes").toUpperCase(),safe.x,fy+footerH*.58,safe.w*.65);
   c.textAlign="right";c.fillText(String(i+1).padStart(2,"0")+" / "+String(pages.length).padStart(2,"0"),safe.x+safe.w,fy+footerH*.58,safe.w*.29);
   c.globalAlpha=1;if(guide)drawGuide(c,plan);c.restore();
 }
