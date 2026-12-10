@@ -4,8 +4,10 @@ const path = require("path");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const ROOT = path.join(__dirname, "public");
-const DEFAULT_PORT = Number(process.env.PORT || 4173);
-const MAX_PORT_ATTEMPTS = 100;
+const portOption = process.argv.indexOf("--port");
+const hostOption = process.argv.indexOf("--host");
+const port = Number(portOption >= 0 ? process.argv[portOption + 1] : process.env.PORT || 4173);
+const host = hostOption >= 0 ? process.argv[hostOption + 1] : undefined;
 
 function send(
   res,
@@ -555,6 +557,6 @@ const server = http.createServer((req, res) =>
 );
 server.headersTimeout = 15000;
 server.requestTimeout = 30000;
-server.listen(DEFAULT_PORT, () =>
-  console.log("Tweet Studio listening on port " + DEFAULT_PORT),
+server.listen(port, host, () =>
+  console.log("Tweet Studio listening on port " + server.address().port),
 );
