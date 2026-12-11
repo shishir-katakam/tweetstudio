@@ -1,5 +1,5 @@
 import { setupWorkbench } from "./workbench.js?v=folio2";
-import { authorPlatforms, publicHandle, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js";
+import { authorPlatforms, publicHandle, identifyProfile, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js?v=folio2";
 import {
   styles,
   platforms,
@@ -9,10 +9,10 @@ import {
   loadAvatar,
   layout,
   render,
-} from "./render.js?v=press1";
-import { exportSet, videoType } from "./export.js?v=press1";
+} from "./render.js?v=folio2";
+import { exportSet } from "./export.js?v=folio2";
 import { motions } from "./motion.js";
-import { setupCreatorTools } from "./creator-tools.js?v=press1";
+import { setupCreatorTools } from "./creator-tools.js?v=folio2";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -272,7 +272,10 @@ function prepareProfile(immediate = false) {
   const platform = state.authorPlatform || state.platform;
   const handle = publicHandle(state.handle);
   showPhoto(platform === "Other" ? "Upload a photo for this account." : !handle ? "Enter the public username or upload a photo." : "Looking up public profile photo…");
-  if (!handle) return;
+  if (!handle) {
+    if (state.handle.trim()) showPhoto("Enter a public username or paste a supported profile URL.");
+    return;
+  }
   state.authorPlatform = platform;
   queuedPhoto = () => applyPhoto(signal => profilePhoto(platform, handle, signal), "Looking up public profile photo…");
   if (immediate) void photoReady();
@@ -408,7 +411,11 @@ for (const [id, key] of [
     }
     halt();state[key] = e.target.value;
     if (key === "handle") {
-      state.authorPlatform ||= $("authorPlatform").value;
+      const source = identifyProfile(e.target.value);
+      if (source) {
+        state.authorPlatform = $("authorPlatform").value = source.platform;
+        state.handle = e.target.value = source.handle;
+      } else state.authorPlatform ||= $("authorPlatform").value;
       prepareProfile();
     }
     state.sample = false;
@@ -650,9 +657,7 @@ $("export").onclick = () => {
     elt(
       "p",
       kind === "Reel"
-        ? "Export a video in " +
-            (videoType().includes("mp4") ? "MP4" : "WebM when supported") +
-            ". Keep this tab visible during recording."
+        ? "Download a video at the selected resolution. Keep the studio tab visible during export. The file uses MP4 or WebM according to browser support."
         : "Choose the platforms to include. Multiple files download together as a ZIP.",
     ),
   );

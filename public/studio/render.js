@@ -351,13 +351,15 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   c.fillStyle=style.color;c.strokeStyle=style.color;c.globalAlpha=fade;
   c.textAlign="left";c.textBaseline="middle";
   const r=headerH*.39,ay=safe.y+headerH*.5,ax=safe.x+r;
+  if (state.author || state.handle || state.avatar) {
   c.beginPath();c.arc(ax,ay,r,0,Math.PI*2);c.fill();
   if(state.avatar&&state.avatar===avatarKey&&avatarImage){
     c.save();c.clip();c.drawImage(avatarImage,safe.x,ay-r,r*2,r*2);c.restore();
   }else star(c,ax,ay,r*.67,style.base);
   const nameX=safe.x+r*2.6,nameW=safe.w-r*2.6;
-  c.font="bold "+headerH*.37+"px Arial";c.fillText(state.author||"Studio Notes",nameX,ay-headerH*.16,nameW);
-  c.font=headerH*.29+"px Arial";c.fillText(state.handle||"@studionotes",nameX,ay+headerH*.21,nameW);
+  c.font="bold "+headerH*.37+"px Arial";c.fillText(state.author||"",nameX,ay-headerH*.16,nameW);
+  c.font=headerH*.29+"px Arial";c.fillText(state.handle||"",nameX,ay+headerH*.21,nameW);
+  }
   const {px,step}=plan.metrics[i],lines=pages[i];
   c.font=font(style,px);c.textBaseline="top";
   const offset=(textRect.h-step*lines.length)*(style.edition ? .14 : .5);
@@ -377,7 +379,7 @@ export function render(canvas,state,plan=layout(state),index=0,fade=1,output=nul
   const fy=safe.y+safe.h-footerH;
   c.globalAlpha=.76*fade;c.lineWidth=Math.min(w,h)*.0015;c.beginPath();c.moveTo(safe.x,fy);c.lineTo(safe.x+safe.w,fy);c.stroke();
   c.textBaseline="middle";c.font="bold "+footerH*.39+"px monospace";
-  c.fillText((style.edition ? style.name : state.author||"Studio Notes").toUpperCase(),safe.x,fy+footerH*.58,safe.w*.65);
+  c.fillText((style.edition ? style.name : state.author||"").toUpperCase(),safe.x,fy+footerH*.58,safe.w*.65);
   c.textAlign="right";c.fillText(String(i+1).padStart(2,"0")+" / "+String(pages.length).padStart(2,"0"),safe.x+safe.w,fy+footerH*.58,safe.w*.29);
   c.globalAlpha=1;if(guide)drawGuide(c,plan);c.restore();
 }
