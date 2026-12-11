@@ -202,8 +202,12 @@ dialog:has(.resize-grid) { width: min(95vw, 990px); }
 #dialogBody .resize-option h3 { margin: 0; font: 700 1.04rem/1.2 var(--display); letter-spacing: -.035em; }
 .mini-frame { display: flex; align-items: center; justify-content: center; height: 112px; padding: 5px; border-radius: 4px; background: var(--surface); }
 .mini-frame canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 1px 3px rgb(0 0 0 / .17); }
-.resize-option select, .only-placement { min-height: 36px; font-size: .8125rem; }
-.only-placement { display: flex; align-items: center; font-weight: 600; }
+.placement-picker, .only-placement { display: flex; align-items: center; min-height: 43px; font-size: .8125rem; line-height: 1.25; }
+.placement-picker { position: relative; padding: 5px 24px 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.placement-picker::after { content: ""; position: absolute; right: 9px; width: 6px; height: 6px; transform: translateY(-2px) rotate(45deg); border: solid var(--muted); border-width: 0 1.5px 1.5px 0; pointer-events: none; }
+.placement-picker:focus-within { outline: 2px solid var(--active-text); outline-offset: 2px; }
+.placement-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.only-placement { font-weight: 600; }
 .resize-measure { display: block; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .resize-measure span { display: block; }
 .resize-apply { margin-top: auto; min-height: 35px; }
@@ -283,12 +287,17 @@ dialog:has(.resize-grid) { width: min(95vw, 990px); }
 @media (max-width:550px) { .template-shelf { grid-template-columns:repeat(2,minmax(0,1fr)); } .library-head .btn { font-size:.8125rem; min-height:38px; } .active-style { display:none; } .canvashead .iconbtn { margin-left:auto; } }
 
 @media (max-width: 550px) {
+  dialog:has(.resize-grid) { max-width: calc(100% - 14px); }
   dialog:has(.resize-grid) #dialogBody { padding: 12px; }
   .resize-grid { gap: 8px; }
   .resize-option { padding: 8px; }
-  .resize-option select { font-size: .875rem; }
+  .placement-picker select { font-size: 1rem; }
+  .resize-apply { min-height: 44px; }
   .mini-frame { height: 88px; }
 }
 @media (max-width: 350px) {
   .resize-grid { grid-template-columns: 1fr; }
+  .mast-inner { gap: 6px; }
+  .mast .brand { font-size: 1.075rem; gap: 6px; }
+  .mast .brand img { width: 27px; height: 27px; }
 }

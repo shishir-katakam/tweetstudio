@@ -13,7 +13,7 @@ import {
 import { exportSet } from "./export.js?v=placements1";
 import { placementKey, placementLabel } from "./placements.js";
 import { motions } from "./motion.js";
-import { setupCreatorTools } from "./creator-tools.js?v=placements1";
+import { setupCreatorTools } from "./creator-tools.js?v=placements2";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {

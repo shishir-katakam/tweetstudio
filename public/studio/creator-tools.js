@@ -55,15 +55,19 @@ export function setupCreatorTools({ photoReady, getProject, openTool, applySize,
       if (presets.length === 1) {
         card.append(elt("span", placementLabel(platform, kind, size), "only-placement"));
       } else {
-        const select = elt("select");
+        const picker = elt("div", undefined, "placement-picker"), select = elt("select");
+        const value = elt("span", placementLabel(platform, kind, size));
+        value.setAttribute("aria-hidden", "true");
         select.setAttribute("aria-label", platform + " placement");
         for (const id of presets) select.add(new Option(placementLabel(platform, kind, id) + " · " + ratios[id], id));
         select.value = size;
         select.onchange = () => {
           size = choices[key] = select.value;
+          value.textContent = placementLabel(platform, kind, size);
           paintCard();
         };
-        card.append(select);
+        picker.append(value, select);
+        card.append(picker);
       }
       card.append(measure, apply);
       paintCard();
