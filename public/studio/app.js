@@ -1,18 +1,19 @@
-import { setupWorkbench } from "./workbench.js?v=folio2";
+import { setupWorkbench } from "./workbench.js?v=placements1";
 import { authorPlatforms, publicHandle, identifyProfile, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js?v=folio2";
 import {
   styles,
   platforms,
-  sizes, dimensions, durationFor, ratios, targetSize,
+  dimensions, durationFor, ratios, targetSize,
   thumbnail,
   loadArt,
   loadAvatar,
   layout,
   render,
-} from "./render.js?v=folio2";
-import { exportSet } from "./export.js?v=folio2";
+} from "./render.js?v=placements1";
+import { exportSet } from "./export.js?v=placements1";
+import { placementKey, placementLabel } from "./placements.js";
 import { motions } from "./motion.js";
-import { setupCreatorTools } from "./creator-tools.js?v=folio2";
+import { setupCreatorTools } from "./creator-tools.js?v=placements1";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -360,7 +361,7 @@ function sync() {
   const preset = platforms[state.platform][state.kind];
   if (!preset.includes(state.size)) state.size = preset[0];
   $("size").replaceChildren(
-    ...preset.map((k) => new Option(k + " · " + ratios[k], k)),
+    ...preset.map(k => new Option(placementLabel(state.platform, state.kind, k) + " · " + ratios[k], k)),
   );
   $("size").value = state.size;
   const pi = icon(state.platform === "Instagram" ? "instagram" : "globe");
@@ -375,28 +376,30 @@ function sync() {
 document
   .querySelectorAll("[data-mode]")
   .forEach((b) => (b.onclick = () => mode(b.dataset.mode)));
-document.querySelectorAll("[data-kind]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      if (state.kind === b.dataset.kind) return;
-      state.kind = b.dataset.kind;
-      if (!platforms[state.platform][state.kind]) state.platform = Object.keys(platforms).find(p => platforms[p][state.kind]);
-      state.size = platforms[state.platform][state.kind][0];
-      page = 0;
-      sync();
-    }),
-);
-$("platform").onchange = (e) => {
-  state.platform = e.target.value;
-  state.size = platforms[state.platform][state.kind][0];
+function setDestination(platform, kind, size, choices = {}) {
+  state.placementSizes = {
+    ...state.placementSizes,
+    [placementKey(state.platform, state.kind)]: state.size,
+    ...choices,
+    [placementKey(platform, kind)]: size,
+  };
+  Object.assign(state, { platform, kind, size });
   page = 0;
   sync();
+}
+document.querySelectorAll("[data-kind]").forEach(button => {
+  button.onclick = () => {
+    const kind = button.dataset.kind;
+    if (state.kind === kind) return;
+    const platform = platforms[state.platform][kind] ? state.platform : Object.keys(platforms).find(p => platforms[p][kind]);
+    setDestination(platform, kind, targetSize(state, platform, kind));
+  };
+});
+$("platform").onchange = event => {
+  const platform = event.target.value;
+  setDestination(platform, state.kind, targetSize(state, platform, state.kind));
 };
-$("size").onchange = (e) => {
-  halt();state.size = e.target.value;
-  page = 0;
-  paint();
-};
+$("size").onchange = event => setDestination(state.platform, state.kind, event.target.value);
 for (const [id, key] of [
   ["copy", "text"],
   ["author", "author"],
@@ -674,7 +677,7 @@ $("export").onclick = () => {
       document.createTextNode(
         p +
           " · " +
-          ratios[size] + " · " + dimensions(size,state.quality).join(" × ") +
+          placementLabel(p, kind, size) + " · " + ratios[size] + " · " + dimensions(size,state.quality).join(" × ") +
           (p === "LinkedIn" && kind === "Carousel" ? " · PDF" : ""),
       ),
     );
@@ -744,13 +747,11 @@ setupCreatorTools({
   photoReady,
   getProject: () => ({ state, plan, page }),
   openTool: (title) => { halt(); redraw(); return open(title); },
-  applySize: (platform,size) => {
-    state.platform=platform;
-    state.size=size;
-    page=0;
+  applySize: (platform, kind, size, choices) => {
     modal.close();
-    sync();
-    notice(platform + " · " + ratios[size] + " applied");
+    setDestination(platform, kind, size, choices);
+    bench.focusCanvas();
+    notice(platform + " · " + placementLabel(platform, kind, size) + " applied");
   },
   elt, btn, notice,
 });
@@ -765,7 +766,7 @@ const presets = {
   "tweet-to-instagram": ["Instagram", "Post", "Portrait"],
   "x-to-instagram": ["Instagram", "Carousel", "Portrait"],
   "tweet-to-reel": ["Instagram", "Reel", "Vertical"],
-  "linkedin-carousel-maker": ["LinkedIn", "Carousel", "Portrait"],
+  "linkedin-carousel-maker": ["LinkedIn", "Carousel", platforms.LinkedIn.Carousel[0]],
   "pinterest-pin-maker": ["Pinterest", "Post", "Pin"],
   "youtube-shorts-maker": ["YouTube", "Reel", "Vertical"],
 };

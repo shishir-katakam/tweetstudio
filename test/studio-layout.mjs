@@ -158,7 +158,44 @@ test('resizing and multi-format packs use the destination preset', async () => {
   assert.equal(targetSize(square, 'Instagram', 'Post'), 'Square');
   assert.equal(targetSize(square, 'LinkedIn', 'Post'), 'Wide');
   assert.equal(targetSize(square, 'Instagram', 'Carousel'), 'Portrait');
-  assert.equal(targetSize(square, 'YouTube', 'Post'), null);
+  assert.equal(targetSize(square, 'YouTube', 'Post'), 'Square');
+  assert.equal(targetSize(square, 'YouTube', 'Story'), null);
+});
+
+test('carousel defaults and alternate placements match their destination and output format', async () => {
+  const { targetSize, placementLabel, pdfPagePoints } = await import('../public/studio/placements.js');
+  const expected = {
+    Instagram: [1080, 1350], Facebook: [1080, 1080], LinkedIn: [1240, 1754],
+    Pinterest: [1000, 1500], X: [1600, 900], Threads: [1080, 1350],
+    TikTok: [1080, 1920], YouTube: [1080, 1080],
+  };
+  for (const [platform, size] of Object.entries(expected)) {
+    const id = targetSize(state, platform, 'Carousel');
+    assert.deepEqual(dimensions(id, 'Standard'), size, platform);
+    assert.equal(platforms[platform].Carousel.includes(id), true);
+  }
+  assert.equal(placementLabel('Instagram', 'Post', 'Story'), 'Story');
+  assert.equal(platforms.Instagram.Carousel.includes('Story'), false);
+  assert.equal(placementLabel('X', 'Carousel', 'Wide ad card'), 'Wide carousel ad');
+  assert.deepEqual(dimensions('Wide ad card', 'Standard'), [800, 418]);
+  assert.deepEqual(pdfPagePoints.Letter, [612, 792]);
+  assert.ok(Math.abs(pdfPagePoints.A4[0] * 25.4 / 72 - 210) < .001);
+});
+
+test('resizer choices survive destination switches, packs and saved-design round trips', async () => {
+  const { placementKey, targetSize } = await import('../public/studio/placements.js');
+  const saved = JSON.parse(JSON.stringify({ ...state, placementSizes: {
+    [placementKey('LinkedIn', 'Carousel')]: 'Letter',
+    [placementKey('X', 'Carousel')]: 'Wide ad card',
+    [placementKey('X', 'Reel')]: 'Landscape',
+    [placementKey('Pinterest', 'Carousel')]: 'Letter',
+  }}));
+  assert.equal(targetSize(saved, 'LinkedIn', 'Carousel'), 'Letter');
+  assert.equal(targetSize(saved, 'X', 'Carousel'), 'Wide ad card');
+  assert.equal(targetSize(saved, 'X', 'Reel'), 'Landscape');
+  assert.equal(targetSize(saved, 'X', 'Post'), 'Landscape');
+  assert.equal(targetSize(saved, 'Pinterest', 'Carousel'), 'Pin');
+  assert.deepEqual(dimensions(targetSize(saved, 'X', 'Reel'), '4K'), [3840, 2160]);
 });
 test('SRT follows per-slide timing and preserves complete bullets', async () => {
   const { subtitleFile } = await import('../public/studio/creator-tools.js');

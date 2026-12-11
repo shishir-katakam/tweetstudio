@@ -1,5 +1,5 @@
 import {ArrayBufferTarget, Muxer} from "./vendor/mp4-muxer.js";
-import {durationFor, render} from "./render.js?v=folio2";
+import {durationFor, render} from "./render.js?v=placements1";
 import {openAttachment, releaseAttachment} from "./media.js";
 
 const fps = 24;

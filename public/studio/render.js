@@ -1,6 +1,8 @@
 import { editions, drawEdition, splitEdition } from "./editions.js";
 import { drawReelText, reelTextRect } from "./motion.js";
 import { safeZone } from "./zones.js";
+import { sizes } from "./placements.js";
+export { platforms, sizes, ratios, targetSize } from "./placements.js";
 import { extraStyles, drawTheme } from "./themes.js";
 export const styles = [
   ...editions,
@@ -74,47 +76,6 @@ export const styles = [
   },
   ...extraStyles,
 ];
-export const platforms = {
-  Instagram: {
-    Post: ["Portrait", "Photo", "Square", "Feed wide", "Story"],
-    Carousel: ["Portrait", "Photo", "Square", "Feed wide"],
-    Reel: ["Vertical"],
-  },
-  Facebook: {
-    Post: ["Portrait", "Square", "Wide", "Landscape", "Story"],
-    Carousel: ["Square", "Portrait"],
-    Reel: ["Vertical"],
-  },
-  LinkedIn: {
-    Post: ["Wide", "Portrait", "Square", "Landscape"],
-    Carousel: ["Portrait", "Square", "Wide"],
-    Reel: ["Vertical", "Portrait", "Square", "Landscape"],
-  },
-  Pinterest: { Post: ["Pin", "Square"], Carousel: ["Pin", "Square"], Reel: ["Vertical"] },
-  X: {
-    Post: ["Landscape", "Square", "Photo"],
-    Carousel: ["Square", "Landscape"],
-    Reel: ["Vertical", "Landscape", "Square"],
-  },
-  Threads: { Post: ["Portrait", "Square", "Landscape"], Carousel: ["Portrait", "Square"], Reel: ["Vertical"] },
-  TikTok: { Post: ["Vertical", "Square"], Carousel: ["Vertical", "Square"], Reel: ["Vertical"] },
-  YouTube: { Reel: ["Vertical", "Square"] },
-};
-export const sizes = {
-  Square: [1080, 1080], Portrait: [1080, 1350], Photo: [1080, 1440],
-  Story: [1080, 1920], Vertical: [1080, 1920], Landscape: [1600, 900],
-  "Feed wide": [1080, 566], Wide: [1200, 628], Pin: [1000, 1500],
-};
-export const ratios = {
-  Square: "1:1", Portrait: "4:5", Photo: "3:4", Story: "9:16", Vertical: "9:16",
-  Landscape: "16:9", "Feed wide": "1.91:1", Wide: "1.91:1", Pin: "2:3",
-};
-export function targetSize(state, platform, kind) {
-  const presets = platforms[platform]?.[kind];
-  if (!presets) return null;
-  if (platform === state.platform && kind === state.kind && presets.includes(state.size)) return state.size;
-  return presets[0];
-}
 const images = new Map();
 let avatarKey = "",
   avatarPending = null,
