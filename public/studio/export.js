@@ -1,4 +1,4 @@
-import { dimensions, durationFor, layout, render, platforms, targetSize } from "./render.js?v=motion1";
+import { dimensions, durationFor, layout, render, platforms, targetSize } from "./render.js?v=folio2";
 import { openAttachment, releaseAttachment } from "./media.js";
 const utf = new TextEncoder();
 export function download(blob, name) {
@@ -169,6 +169,12 @@ function readyToPlay(task,signal) {
   });
 }
 async function video(canvas,state,plan,signal,progress,output,audio) {
+  if (!audio && typeof VideoEncoder === "function") {
+    const {frameEncodedReel} = await import("./reel-encoder.js?v=folio2");
+    const encoded = await frameEncodedReel(canvas, state, plan, output, signal, progress, packLimit);
+    if (encoded) return encoded;
+  }
+  if (document.hidden) throw Error("Keep the studio tab visible and retry the reel export.");
   const mime=videoType();
   if(!mime || !canvas.captureStream) throw Error("This browser cannot record a reel. Try a current desktop browser or export images.");
   let runtime=0;
@@ -189,6 +195,7 @@ async function video(canvas,state,plan,signal,progress,output,audio) {
     }
     render(canvas,state,plan,0,1,output,false,0);
     stream=canvas.captureStream(24);
+    const capture = stream.getVideoTracks()[0];
     if(mix)for(const t of mix.stream.getAudioTracks())stream.addTrack(t);
     recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.max(5000000,canvas.width*canvas.height*3),...(mix?{audioBitsPerSecond:128000}:{})});
     if(asset)await readyToPlay(asset.element.play(),signal);
@@ -214,6 +221,7 @@ async function video(canvas,state,plan,signal,progress,output,audio) {
           while(frame+1<ends.length && t>=ends[frame])frame++;
           const age=t-(frame?ends[frame-1]:0);
           render(canvas,state,plan,frame,1,output,false,age/1000);
+          capture.requestFrame?.();
           const left=Math.ceil((runtime-t)/1000);
           if(last!==left){last=left;progress("Recording reel · "+left+"s left");}
         }catch(e){no(e);}

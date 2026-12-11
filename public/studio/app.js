@@ -1,4 +1,5 @@
-import { authorPlatforms, publicHandle, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js";
+import { setupWorkbench } from "./workbench.js?v=folio2";
+import { authorPlatforms, publicHandle, identifyProfile, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js?v=folio2";
 import {
   styles,
   platforms,
@@ -8,13 +9,19 @@ import {
   loadAvatar,
   layout,
   render,
-} from "./render.js?v=motion1";
-import { exportSet, videoType } from "./export.js?v=motion1";
+} from "./render.js?v=folio2";
+import { exportSet } from "./export.js?v=folio2";
 import { motions } from "./motion.js";
-import { setupCreatorTools } from "./creator-tools.js?v=profile2";
+import { setupCreatorTools } from "./creator-tools.js?v=folio2";
 import {openAttachment,releaseAttachment,draftMedia} from "./media.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  sun: "M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  user: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2",
+  photo: "M3 3h18v18H3z M3 17l5-5 4 4 3-3 6 6 M16 8h.01",
+  swatches: "M3 4h6v14a3 3 0 1 1-6 0z M10 11l6-6 4 4-9 9 M13 16h8v5H6 M6 17h.01",
+  tools: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 18h7 M17.5 14.5v7",
+  captions: "M3 5h18v14H3z M6 11h5m2 0h5 M6 15h4m3 0h5",
   studio: "M4 4h7v7H4z M14 4h6v4h-6z M14 11h6v9h-6z M4 14h7v6H4z",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   folder: "M3 7V5h6l2 2h10v12H3z",
@@ -66,19 +73,18 @@ document.querySelectorAll("[data-i]").forEach((el) => {
   el.replaceWith(s);
 });
 const defaultState = {
-  text: "Good ideas deserve a second life.",
+  text: "Ideas in orbit.\n\nStart with one clear point.\n\nGive each idea room to land.",
   author: "Studio Notes",
   handle: "@studionotes",
   platform: "Instagram",
-  kind: "Post",
-  size: platforms.Instagram.Post[0],
+  kind: "Carousel",
+  size: platforms.Instagram.Carousel[0],
   motion: "fade",
-  style: "cobalt",
+  style: "orbit",
   sample: true, seconds:3, durations:{}, quality:"Standard",includeAudio:true,
 };
 let state = { ...defaultState },
   page = 0,
-  all = false,
   plan,
   importRun = 0,
   controller,
@@ -130,7 +136,7 @@ modal.addEventListener("click", (e) => {
   }
 });
 modal.addEventListener("close", () => {
-  if (job) job.abort();
+  if (!modal.open && job) job.abort();
 });
 function mode(m) {
   document
@@ -217,9 +223,7 @@ function paint() {
   $("dimension").textContent = dimensions(state.size,state.quality).join(" × ")+" px";
   $("prev").disabled = page === 0;
   $("next").disabled = page + 1 >= plan.pages.length;
-  $("sample").textContent = state.sample
-    ? "Sample design"
-    : styles.find((s) => s.id === state.style).name;
+  bench.update();
 }
 let photoTimer, photoJob, photoController, photoVersion = 0, queuedPhoto;
 function resetPhotoWork() {
@@ -268,7 +272,10 @@ function prepareProfile(immediate = false) {
   const platform = state.authorPlatform || state.platform;
   const handle = publicHandle(state.handle);
   showPhoto(platform === "Other" ? "Upload a photo for this account." : !handle ? "Enter the public username or upload a photo." : "Looking up public profile photo…");
-  if (!handle) return;
+  if (!handle) {
+    if (state.handle.trim()) showPhoto("Enter a public username or paste a supported profile URL.");
+    return;
+  }
   state.authorPlatform = platform;
   queuedPhoto = () => applyPhoto(signal => profilePhoto(platform, handle, signal), "Looking up public profile photo…");
   if (immediate) void photoReady();
@@ -353,7 +360,7 @@ function sync() {
   const preset = platforms[state.platform][state.kind];
   if (!preset.includes(state.size)) state.size = preset[0];
   $("size").replaceChildren(
-    ...preset.map((k) => new Option(k + " · " + ratios[k] + " · " + sizes[k].join(" × ") + (k === preset[0] ? " · Default" : ""), k)),
+    ...preset.map((k) => new Option(k + " · " + ratios[k], k)),
   );
   $("size").value = state.size;
   const pi = icon(state.platform === "Instagram" ? "instagram" : "globe");
@@ -363,44 +370,8 @@ function sync() {
   $("author").value = state.author;
   $("handle").value = state.handle;
   paint();
-  gallery();
+  bench.gallery();
 }
-function gallery() {
-  $("cards").replaceChildren();
-  let chosen = all ? styles : [styles[0],...styles.slice(8,13)];
-  if (!all && !chosen.some((s) => s.id === state.style))
-    chosen = [...chosen.slice(0, -1), styles.find((s) => s.id === state.style)];
-  for (const s of chosen) {
-    const b = btn(
-      "",
-      () => {
-        halt();state.style = s.id;
-        paint();
-        gallery();
-      },
-      "template",
-    );
-    b.setAttribute("aria-pressed", s.id === state.style);
-    const c = elt("canvas");
-    c.setAttribute("aria-hidden", "true");
-    thumbnail(c, s);
-    b.append(c, elt("strong", s.name), elt("small", s.family));
-    if (s.id === state.style) {
-      const t = elt("span", undefined, "tick");
-      t.append(icon("check"));
-      b.append(t);
-    }
-    $("cards").append(b);
-  }
-  $("allTemplates").replaceChildren(
-    document.createTextNode(all ? "Show featured" : "All "+styles.length+" styles"),
-    icon("grid"),
-  );
-}
-$("allTemplates").onclick = () => {
-  all = !all;
-  gallery();
-};
 document
   .querySelectorAll("[data-mode]")
   .forEach((b) => (b.onclick = () => mode(b.dataset.mode)));
@@ -432,15 +403,19 @@ for (const [id, key] of [
   ["handle", "handle"],
 ])
   $(id).oninput = (e) => {
-    if (key === "text" && state.sample) {
-      state.author = "Your account";
-      state.handle = "@yourhandle";
+    if (key === "text" && state.sample && state.author === defaultState.author && state.handle === defaultState.handle) {
+      state.author = "";
+      state.handle = "";
       $("author").value = state.author;
       $("handle").value = state.handle;
     }
     halt();state[key] = e.target.value;
     if (key === "handle") {
-      state.authorPlatform ||= $("authorPlatform").value;
+      const source = identifyProfile(e.target.value);
+      if (source) {
+        state.authorPlatform = $("authorPlatform").value = source.platform;
+        state.handle = e.target.value = source.handle;
+      } else state.authorPlatform ||= $("authorPlatform").value;
       prepareProfile();
     }
     state.sample = false;
@@ -660,7 +635,7 @@ $("help").onclick = () => {
     ],
     [
       "Your drafts",
-      "Edits and rendering stay in this tab. Save design stores a copy in this browser profile. Only public post identifiers go to the import service.",
+      "Edits and rendering stay in this tab. Save design stores a copy in this browser profile. Public post and profile lookups send their identifiers to the relevant services.",
     ],
   ])
     b.append(elt("h3", h), elt("p", t));
@@ -682,9 +657,7 @@ $("export").onclick = () => {
     elt(
       "p",
       kind === "Reel"
-        ? "Export a video in " +
-            (videoType().includes("mp4") ? "MP4" : "WebM when supported") +
-            ". Keep this tab visible during recording."
+        ? "Download a video at the selected resolution. Keep the studio tab visible during export. The file uses MP4 or WebM according to browser support."
         : "Choose the platforms to include. Multiple files download together as a ZIP.",
     ),
   );
@@ -781,8 +754,16 @@ setupCreatorTools({
   },
   elt, btn, notice,
 });
+const bench = setupWorkbench({
+  styles, thumbnail, render, icon,
+  getProject: () => ({state, plan, page}),
+  setPage: next => { halt(); page = next; paint(); },
+  setStyle: next => { halt(); state.style = next; paint(); bench.gallery(); },
+});
 const entry = new URLSearchParams(location.search).get("tool");
 const presets = {
+  "tweet-to-instagram": ["Instagram", "Post", "Portrait"],
+  "x-to-instagram": ["Instagram", "Carousel", "Portrait"],
   "tweet-to-reel": ["Instagram", "Reel", "Vertical"],
   "linkedin-carousel-maker": ["LinkedIn", "Carousel", "Portrait"],
   "pinterest-pin-maker": ["Pinterest", "Post", "Pin"],
@@ -791,10 +772,10 @@ const presets = {
 if (Object.hasOwn(presets, entry))
   [state.platform, state.kind, state.size] = presets[entry];
 sync();
-loadArt()
+Promise.all([loadArt(), document.fonts.ready])
   .then(() => {
     paint();
-    gallery();
+    bench.gallery(true);
   })
   .catch(() => notice("Some artwork could not load. Reload to retry."));
 

@@ -5,6 +5,24 @@ export function publicHandle(value) {
   const clean = String(value || "").trim().replace(/^@/, "");
   return validHandle.test(clean) ? clean : "";
 }
+const profileHosts = new Map([
+  ["x.com","X"], ["twitter.com","X"], ["instagram.com","Instagram"], ["facebook.com","Facebook"],
+  ["linkedin.com","LinkedIn"], ["threads.net","Threads"], ["threads.com","Threads"],
+  ["tiktok.com","TikTok"], ["youtube.com","YouTube"], ["pinterest.com","Pinterest"],
+  ["github.com","GitHub"], ["bsky.app","Bluesky"],
+]);
+export function identifyProfile(value) {
+  let url;
+  try { url = new URL(value.trim()); } catch { return null; }
+  const platform = profileHosts.get(url.hostname.replace(/^www\./, ""));
+  if (!platform || url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (platform === "LinkedIn" && ["in","company"].includes(parts[0])) parts.shift();
+  if (platform === "Bluesky" && parts[0] === "profile") parts.shift();
+  if (parts.length !== 1) return null;
+  const handle = publicHandle(parts[0]);
+  return handle ? {platform, handle:"@" + handle} : null;
+}
 function photoKey(platform, handle) {
   return "author-photo:" + platform + ":" + publicHandle(handle).toLowerCase();
 }

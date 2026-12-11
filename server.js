@@ -4,8 +4,10 @@ const path = require("path");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const ROOT = path.join(__dirname, "public");
-const DEFAULT_PORT = Number(process.env.PORT || 4173);
-const MAX_PORT_ATTEMPTS = 100;
+const portOption = process.argv.indexOf("--port");
+const hostOption = process.argv.indexOf("--host");
+const port = Number(portOption >= 0 ? process.argv[portOption + 1] : process.env.PORT || 4173);
+const host = hostOption >= 0 ? process.argv[hostOption + 1] : undefined;
 
 function send(
   res,
@@ -39,12 +41,12 @@ const IMAGE_TYPES = new Set([
 const importCache = new Map();
 const pending = new Map();
 let activeMedia = 0;
-function mediaUrl(raw) {
+function mediaUrl(raw, hosts = MEDIA_HOSTS) {
   try {
     const u = new URL(raw);
     if (
       u.protocol === "https:" &&
-      MEDIA_HOSTS.has(u.hostname) &&
+      hosts.has(u.hostname) &&
       !u.port &&
       !u.username &&
       !u.password
@@ -70,8 +72,8 @@ async function boundedBytes(response, limit) {
   }
   return Buffer.concat(parts, bytes);
 }
-async function avatarImage(raw) {
-  const url = mediaUrl(raw);
+async function avatarImage(raw, hosts) {
+  const url = mediaUrl(raw, hosts);
   if (!url) return "";
   try {
     const r = await fetch(url, {
@@ -96,7 +98,32 @@ const profileProviders = new Map([
 ]);
 const profileRequests = new Map();
 const profileCache = new Map();
+const gitAvatars = new Set(["avatars.githubusercontent.com"]);
+const bskyAvatars = new Set(["cdn.bsky.app"]);
+async function firstPartyPhoto(platform, handle) {
+  const github = platform === "GitHub";
+  const endpoint = github ? new URL("https://api.github.com/users/" + encodeURIComponent(handle))
+    : new URL("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile");
+  if (!github) endpoint.searchParams.set("actor", handle);
+  const response = await fetch(endpoint, {
+    redirect:"error", signal:AbortSignal.timeout(3500),
+    headers:{Accept:"application/json","User-Agent":"TweetStudio/2.0"},
+  });
+  if (!response.ok) { await response.body?.cancel(); return ""; }
+  const profile = JSON.parse((await boundedBytes(response, 256 * 1024)).toString("utf8"));
+  const username = github ? profile.login : profile.handle;
+  if (typeof username !== "string" || username.toLowerCase() !== handle.toLowerCase()) return "";
+  const hosts = github ? gitAvatars : bskyAvatars;
+  const image = mediaUrl(github ? profile.avatar_url : profile.avatar, hosts);
+  if (!image) return "";
+  if (github) image.searchParams.set("s","160");
+  return avatarImage(image.href, hosts);
+}
 async function publicProfilePhoto(platform, handle) {
+  if (platform === "GitHub" || platform === "Bluesky") {
+    const official = await firstPartyPhoto(platform, handle).catch(() => "");
+    if (official) return official;
+  }
   if (platform === "X") {
     try {
       const response = await fetch("https://api.fxtwitter.com/2/profile/" + encodeURIComponent(handle), {
@@ -452,6 +479,7 @@ const types = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".png": "image/png",
@@ -554,6 +582,6 @@ const server = http.createServer((req, res) =>
 );
 server.headersTimeout = 15000;
 server.requestTimeout = 30000;
-server.listen(DEFAULT_PORT, () =>
-  console.log("Tweet Studio listening on port " + DEFAULT_PORT),
+server.listen(port, host, () =>
+  console.log("Tweet Studio listening on port " + server.address().port),
 );

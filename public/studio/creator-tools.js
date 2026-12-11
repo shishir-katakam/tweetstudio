@@ -1,5 +1,5 @@
-import { layout, render, platforms, sizes, ratios, targetSize, dimensions, durationFor } from "./render.js?v=motion1";
-import { download, raster } from "./export.js?v=motion1";
+import { layout, render, platforms, sizes, ratios, targetSize, dimensions, durationFor } from "./render.js?v=folio2";
+import { download, raster } from "./export.js?v=folio2";
 
 function timestamp(ms) {
   const pad = (n, width) => String(n).padStart(width, "0");
