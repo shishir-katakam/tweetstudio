@@ -1,5 +1,6 @@
-import { layout, render, platforms, sizes, ratios, targetSize, dimensions, durationFor } from "./render.js?v=folio2";
-import { download, raster } from "./export.js?v=folio2";
+import { layout, render, platforms, sizes, ratios, targetSize, dimensions, durationFor } from "./render.js?v=placements1";
+import { placementKey, placementLabel } from "./placements.js";
+import { download, raster } from "./export.js?v=placements1";
 
 function timestamp(ms) {
   const pad = (n, width) => String(n).padStart(width, "0");
@@ -21,20 +22,73 @@ function preview(canvas, state, plan, index) {
 export function setupCreatorTools({ photoReady, getProject, openTool, applySize, elt, btn, notice }) {
   document.getElementById("resizeTool").onclick = () => {
     const { state, page } = getProject(), box = openTool("Platform resizer");
+    const choices = {};
+    let kind = state.kind;
+    const formatSwitch = elt("div", undefined, "segments resize-formats");
+    formatSwitch.setAttribute("role", "group");
+    formatSwitch.setAttribute("aria-label", "Compare output formats");
+    const help = elt("p", undefined, "resize-note");
     const grid = elt("div", undefined, "resize-grid");
-    for (const [platform, formats] of Object.entries(platforms)) {
-      if (!formats[state.kind]) continue;
-      const size = targetSize(state, platform, state.kind);
-      const variant = { ...state, platform, size }, plan = layout(variant);
-      const card = btn("", () => applySize(platform, size), "resize-option");
-      const image = elt("canvas");
-      preview(image, variant, plan, Math.min(page, plan.pages.length - 1));
-      const frame = elt("span", undefined, "mini-frame");
+
+    function platformCard(platform, presets) {
+      const key = placementKey(platform, kind);
+      let size = choices[key] || targetSize(state, platform, kind);
+      const card = elt("section", undefined, "resize-option");
+      const title = elt("h3", platform), image = elt("canvas");
+      title.id = "resize-" + platform.toLowerCase();
+      card.setAttribute("aria-labelledby", title.id);
+      image.setAttribute("aria-hidden", "true");
+      const frame = elt("div", undefined, "mini-frame");
       frame.append(image);
-      card.append(frame, elt("strong", platform), elt("small", ratios[size] + " · " + sizes[size].join(" × ")));
-      grid.append(card);
+      const measure = elt("small", undefined, "resize-measure");
+      const apply = btn("Apply", () => applySize(platform, kind, size, choices), "btn resize-apply");
+      function paintCard() {
+        const variant = { ...state, platform, kind, size }, plan = layout(variant);
+        preview(image, variant, plan, Math.min(page, plan.pages.length - 1));
+        const native = sizes[size].join(" × "), output = dimensions(size, state.quality).join(" × ");
+        measure.textContent = ratios[size] + " · " + native + " px";
+        if (output !== native) measure.append(elt("span", state.quality + " export · " + output + " px"));
+        apply.setAttribute("aria-label", "Apply " + platform + " " + placementLabel(platform, kind, size));
+        card.dataset.current = String(platform === state.platform && kind === state.kind && size === state.size);
+      }
+      card.append(title, frame);
+      if (presets.length === 1) {
+        card.append(elt("span", placementLabel(platform, kind, size), "only-placement"));
+      } else {
+        const picker = elt("div", undefined, "placement-picker"), select = elt("select");
+        const value = elt("span", placementLabel(platform, kind, size));
+        value.setAttribute("aria-hidden", "true");
+        select.setAttribute("aria-label", platform + " placement");
+        for (const id of presets) select.add(new Option(placementLabel(platform, kind, id) + " · " + ratios[id], id));
+        select.value = size;
+        select.onchange = () => {
+          size = choices[key] = select.value;
+          value.textContent = placementLabel(platform, kind, size);
+          paintCard();
+        };
+        picker.append(value, select);
+        card.append(picker);
+      }
+      card.append(measure, apply);
+      paintCard();
+      return card;
     }
-    box.append(elt("p", "Choose a frame to apply it to this design."), grid);
+
+    function showFormat(next) {
+      kind = next;
+      for (const button of formatSwitch.children)
+        button.setAttribute("aria-pressed", String(button.textContent === kind));
+      help.textContent = kind === "Reel"
+        ? "Full-screen video uses 9:16 on several platforms. Each preview fits the text around that platform’s controls."
+        : "Choose placements, then apply one to the canvas. Your choices also carry into multi-platform exports.";
+      grid.replaceChildren(...Object.entries(platforms)
+        .filter(([, formats]) => formats[kind])
+        .map(([platform, formats]) => platformCard(platform, formats[kind])));
+    }
+    for (const format of ["Post", "Carousel", "Reel"])
+      formatSwitch.append(btn(format, () => showFormat(format), "resize-format"));
+    box.append(formatSwitch, help, grid);
+    showFormat(kind);
   };
 
   document.getElementById("coverTool").onclick = async () => {

@@ -1,4 +1,5 @@
-import { dimensions, durationFor, layout, render, platforms, targetSize } from "./render.js?v=folio2";
+import { pdfPagePoints } from "./placements.js";
+import { dimensions, durationFor, layout, render, platforms, targetSize } from "./render.js?v=placements1";
 import { openAttachment, releaseAttachment } from "./media.js";
 const utf = new TextEncoder();
 export function download(blob, name) {
@@ -77,6 +78,7 @@ export async function zip(files, signal) {
   });
 }
 async function slidePdf(canvas, state, plan, signal, output) {
+  const [pageWidth, pageHeight] = pdfPagePoints[state.size] || [plan.w, plan.h];
   const chunks = [],
     offsets = [0];
   let pos = 0;
@@ -109,13 +111,13 @@ async function slidePdf(canvas, state, plan, signal, output) {
         await (await raster(canvas, "image/jpeg")).arrayBuffer(),
       ),
       n = 3 + 3 * i;
-    const draw = "q " + plan.w + " 0 0 " + plan.h + " 0 0 cm /Im Do Q";
+    const draw = "q " + pageWidth + " 0 0 " + pageHeight + " 0 0 cm /Im Do Q";
     obj(
       n,
       "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " +
-        plan.w +
+        pageWidth +
         " " +
-        plan.h +
+        pageHeight +
         "] /Resources << /XObject << /Im " +
         (n + 1) +
         " 0 R >> >> /Contents " +
@@ -170,7 +172,7 @@ function readyToPlay(task,signal) {
 }
 async function video(canvas,state,plan,signal,progress,output,audio) {
   if (!audio && typeof VideoEncoder === "function") {
-    const {frameEncodedReel} = await import("./reel-encoder.js?v=folio2");
+    const {frameEncodedReel} = await import("./reel-encoder.js?v=placements1");
     const encoded = await frameEncodedReel(canvas, state, plan, output, signal, progress, packLimit);
     if (encoded) return encoded;
   }

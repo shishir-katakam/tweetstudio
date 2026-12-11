@@ -15,6 +15,14 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
     });
   }
   document.querySelectorAll(".compact-nav button").forEach(b => b.onclick = () => selectPanel(b.dataset.panel));
+  function focusCanvas() {
+    selectPanel("preview");
+    const preview = $("preview");
+    preview.focus({ preventScroll: true });
+    const bounds = preview.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.top >= window.innerHeight)
+      preview.scrollIntoView({ behavior: "instant", block: "start" });
+  }
   function card(style) {
     const {state} = getProject();
     const b = build("button", "template");
@@ -22,12 +30,8 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
     b.setAttribute("aria-pressed", String(state.style === style.id));
     b.setAttribute("aria-label", style.name + " · " + style.family);
     b.onclick = () => {
-      selectPanel("preview");
       setStyle(style.id);
-      const preview = $("preview");
-      preview.focus({preventScroll:true});
-      if (preview.getBoundingClientRect().top < 0)
-        preview.scrollIntoView({behavior:"instant",block:"start"});
+      focusCanvas();
     };
     const shape = "landscape", key = style.id;
     let proof = cache.get(key);
@@ -107,5 +111,5 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
       slidePick.value = String(page);
     }
   }
-  return {gallery, update, selectPanel};
+  return {gallery, update, selectPanel, focusCanvas};
 }
