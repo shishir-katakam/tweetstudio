@@ -15,17 +15,16 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/studio/mark.svg?v=press1" type="image/svg+xml">
   <script src="/studio/theme.js"></script>
-  <link rel="stylesheet" href="/studio/fonts.css?v=press1"><link rel="stylesheet" href="/studio/workbench.css?v=press1">
+  <link rel="stylesheet" href="/studio/fonts.css?v=press1"><link rel="stylesheet" href="/studio/workbench.css?v=folio2">
   <script type="application/ld+json">
   {"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Tweet Studio","alternateName":"TweetStudio","url":"https://tweet.endiidishishir.qzz.io/"},{"@type":"WebApplication","name":"Tweet Studio","applicationCategory":"DesignApplication","operatingSystem":"Web","url":"https://tweet.endiidishishir.qzz.io/","description":"Design platform-sized social posts, carousels and reels in your browser.","isAccessibleForFree":true}]}
   </script>
-  <script type="module" src="/studio/app.js?v=press1"></script>
+  <script type="module" src="/studio/app.js?v=folio2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to editor</a>
   <header class="mast"><div class="mast-inner">
     <a class="brand" href="/" aria-label="Tweet Studio home"><img src="/studio/mark.svg?v=press1" width="36" height="36" alt="">Tweet Studio</a>
-    <nav class="mainnav" aria-label="Studio navigation"><a href="#main" aria-current="page" id="navStudio"><i data-i="studio"></i>Studio</a><button type="button" id="navTemplates"><i data-i="grid"></i>Templates</button><a href="#creatorTools"><i data-i="sliders"></i>Tools</a></nav>
     <div class="mast-actions"><button id="saved" aria-label="Saved designs" title="Saved designs"><i data-i="folder"></i><span>Saved designs</span></button><label class="appearance" title="Appearance"><i data-i="sun"></i><select data-appearance aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
   </div></header>
   <main id="main" class="workspace">
@@ -33,14 +32,12 @@
     <nav class="compact-nav" aria-label="Editor panels">
       <button data-panel="preview" aria-controls="preview" aria-pressed="true"><i data-i="frame"></i>Canvas</button>
       <button data-panel="editor" aria-controls="editor" aria-pressed="false"><i data-i="sliders"></i>Edit</button>
-      <button data-panel="styles" aria-controls="templates" aria-pressed="false"><i data-i="grid"></i>Styles</button>
-      <a href="#creatorTools"><i data-i="tools"></i>Tools</a>
     </nav>
     <div class="bench" id="bench" data-panel="preview">
       <section class="pane inspector" id="editor" aria-labelledby="editor-title">
         <div class="panehead"><span class="heading-icon"><i data-i="sliders"></i></span><h2 id="editor-title">Editor</h2></div>
         <div class="inspectgroup"><h3>Source</h3>
-          <div class="segments source-tabs" role="group" aria-label="Content source"><button data-mode="text" aria-pressed="true"><i data-i="type"></i>Write text</button><button data-mode="link" aria-pressed="false"><i data-i="link"></i>Post link</button></div>
+          <div class="segments source-tabs" role="group" aria-label="Content source"><button data-mode="text" aria-pressed="true"><i data-i="type"></i>Write text</button><button data-mode="link" aria-pressed="false"><i data-i="link"></i>X link</button></div>
           <div id="textPanel"><label for="copy">Post text</label><textarea id="copy" rows="4" maxlength="16000" placeholder="Start each bullet on a new line."></textarea></div>
           <div id="linkPanel" hidden><form id="importForm"><label for="link">Public X / Twitter link</label><input id="link" type="url" placeholder="https://x.com/…/status/…" required maxlength="500"><button class="btn import" id="import"><i data-i="import"></i>Import post</button></form></div>
           <p id="message" class="fieldnote" role="status" hidden></p>
@@ -68,18 +65,23 @@
         <div class="inspectgroup" id="motionOptions" hidden><h3>Reel motion</h3><div id="motionChoices" class="motion-choices" role="group" aria-label="Reel motion style"></div></div>
         <div class="inspectgroup" id="timing" hidden><h3>Slide timing</h3><div class="timings"><div><label for="seconds">Default seconds</label><input type="number" min="0.5" max="60" step="0.1" id="seconds"></div><div><label id="slideLabel" for="perSlide">This slide</label><input type="number" min="0.5" max="60" step="0.1" id="perSlide"></div></div><p class="fieldnote" id="runtime"></p></div>
       </section>
-      <section class="pane artboard" id="preview" aria-labelledby="canvas-title">
-        <div class="panehead canvashead"><span class="heading-icon"><i data-i="frame"></i></span><h2 id="canvas-title">Canvas</h2><span class="canvas-meta" id="contextLabel"></span><button class="iconbtn" id="expand" aria-label="Enlarge preview" title="Enlarge preview"><i data-i="expand"></i></button></div>
+      <section class="pane artboard" id="preview" tabindex="-1" aria-labelledby="canvas-title">
+        <div class="panehead canvashead"><span class="heading-icon"><i data-i="frame"></i></span><h2 id="canvas-title">Canvas</h2><span class="canvas-meta" id="contextLabel"></span><span class="active-style" id="sample"></span><button class="iconbtn" id="expand" aria-label="Enlarge preview" title="Enlarge preview"><i data-i="expand"></i></button></div>
         <div class="stage"><div class="paper"><canvas id="canvas" width="1080" height="1350" role="img" aria-label="Design preview"></canvas></div></div>
         <div class="canvas-foot"><span class="dim"><i data-i="ratio"></i><b id="dimension"></b></span><label class="checkline guide"><input type="checkbox" id="safeGuides">Safe area</label><button class="textbtn play" id="play" hidden>Play reel</button></div>
         <p id="fitNote" class="fieldnote fitnote" hidden>This slide needs small type. Shorten the point or choose a taller canvas for easier reading.</p>
         <div class="sequence"><div class="sequence-head"><h3>Slides</h3><div class="pager"><button class="iconbtn" id="prev" aria-label="Previous slide"><i data-i="left"></i></button><span id="counter"></span><button class="iconbtn" id="next" aria-label="Next slide"><i data-i="right"></i></button></div></div><div class="filmstrip" id="filmstrip" role="group" aria-label="Slide sequence"></div></div>
       </section>
-      <section id="templates" class="pane stylepane" aria-labelledby="template-title"><div class="panehead"><span class="heading-icon"><i data-i="swatches"></i></span><h2 id="template-title">Templates</h2></div>
-        <div class="shelf"><div class="shelf-head"><h3>Featured styles</h3><span id="styleCount"></span></div><div id="cards" class="cards"></div><button class="btn browse" id="allTemplates"><i data-i="grid"></i>Browse templates</button></div>
-        <div class="current-style"><span class="inkdot" aria-hidden="true"></span><div><small>Selected style</small><strong id="sample"></strong></div></div>
-      </section>
     </div>
+    <section class="styles-section" id="templates" aria-labelledby="template-title">
+      <div class="section-title library-head"><h2 id="template-title">Templates<span>.</span></h2><button class="btn" id="allTemplates" aria-expanded="false" aria-controls="catalogFilters cards"><i data-i="grid"></i>Browse templates</button></div>
+      <div class="catalog-filter" id="catalogFilters" hidden>
+        <input id="templateSearch" type="search" aria-label="Search templates" placeholder="Search templates">
+        <select id="templateFamily" aria-label="Style family"><option value="">All families</option></select>
+        <span class="results" id="catalogCount" role="status"></span>
+      </div>
+      <div id="cards" class="cards template-shelf"></div>
+    </section>
     <section class="tools-section" id="creatorTools" aria-labelledby="toolsHeading"><div class="section-title"><h2 id="toolsHeading">Creator tools<span>.</span></h2></div>
       <div class="tool-grid">
         <button id="resizeTool"><span class="tool-icon resize-icon"><i data-i="ratio"></i></span><span><strong>Platform resizer</strong><small>Compare platform sizes side by side.</small></span></button>

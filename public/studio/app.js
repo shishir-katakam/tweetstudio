@@ -1,4 +1,4 @@
-import { setupWorkbench } from "./workbench.js?v=press1";
+import { setupWorkbench } from "./workbench.js?v=folio2";
 import { authorPlatforms, publicHandle, profilePhoto, localPhoto, rememberPhoto, forgetPhoto } from "./profile.js";
 import {
   styles,
@@ -750,7 +750,7 @@ setupCreatorTools({
   elt, btn, notice,
 });
 const bench = setupWorkbench({
-  styles, thumbnail, render, icon, openDialog: open,
+  styles, thumbnail, render, icon,
   getProject: () => ({state, plan, page}),
   setPage: next => { halt(); page = next; paint(); },
   setStyle: next => { halt(); state.style = next; paint(); bench.gallery(); },

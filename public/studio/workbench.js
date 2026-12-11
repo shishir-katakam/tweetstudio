@@ -1,5 +1,5 @@
 // Workspace controls operate on the editor's current document and layout.
-export function setupWorkbench({styles, thumbnail, render, getProject, setPage, setStyle, openDialog, icon}) {
+export function setupWorkbench({styles, thumbnail, render, getProject, setPage, setStyle, icon}) {
   const $ = id => document.getElementById(id);
   const cache = new Map();
   function build(tag, cls, text) {
@@ -15,21 +15,21 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
     });
   }
   document.querySelectorAll(".compact-nav button").forEach(b => b.onclick = () => selectPanel(b.dataset.panel));
-  function card(style, catalog) {
+  function card(style) {
     const {state} = getProject();
     const b = build("button", "template");
     b.type = "button";
     b.setAttribute("aria-pressed", String(state.style === style.id));
     b.setAttribute("aria-label", style.name + " · " + style.family);
     b.onclick = () => {
-      if (catalog) $("modal").close();
       selectPanel("preview");
       setStyle(style.id);
-      const onPhone = matchMedia("(max-width:840px)").matches;
-      if (onPhone) document.querySelector('.compact-nav button[data-panel="preview"]').focus({preventScroll:true});
-      else if (!catalog) $("cards").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      const preview = $("preview");
+      preview.focus({preventScroll:true});
+      if (preview.getBoundingClientRect().top < 0)
+        preview.scrollIntoView({behavior:"instant",block:"start"});
     };
-    const shape = catalog ? "landscape" : "portrait", key = style.id + "/" + shape;
+    const shape = "landscape", key = style.id;
     let proof = cache.get(key);
     if (!proof) {
       proof = build("canvas");
@@ -50,41 +50,31 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
     }
     return b;
   }
+  let expanded = false;
+  const search = $("templateSearch"), family = $("templateFamily"), browse = $("allTemplates");
+  [...new Set(styles.map(s => s.family))].sort().forEach(f => family.add(new Option(f, f)));
   function gallery(refresh = false) {
     if (refresh) cache.clear();
     const {plan, state} = getProject();
-    const featured = styles.slice(0, 6);
-    if (!featured.some(s => s.id === state.style)) featured[5] = plan.style;
-    $("cards").replaceChildren(...featured.map(s => card(s, false)));
-    $("styleCount").textContent = String(featured.length);
-    $("allTemplates").replaceChildren(icon("grid"), document.createTextNode("Browse all " + styles.length + " styles"));
+    const query = search.value.trim().toLowerCase();
+    const list = expanded ? styles.filter(s =>
+      (!family.value || family.value === s.family) &&
+      (s.name + " " + s.family).toLowerCase().includes(query)
+    ) : styles.slice(0, 6);
+    if (!expanded && !list.some(s => s.id === state.style)) list[list.length - 1] = plan.style;
+    $("cards").replaceChildren(...list.map(card));
+    browse.setAttribute("aria-expanded", String(expanded));
+    browse.replaceChildren(icon(expanded ? "close" : "grid"), document.createTextNode(
+      expanded ? "Show featured" : "Browse all " + styles.length + " styles"));
+    $("catalogFilters").hidden = !expanded;
+    $("catalogCount").textContent = list.length ? list.length + (list.length === 1 ? " style" : " styles") : "No matching styles.";
   }
-  function catalog() {
-    const body = openDialog("Template library");
-    const filter = build("div", "catalog-filter"), search = build("input"), family = build("select");
-    search.type = "search";
-    search.placeholder = "Search templates";
-    search.setAttribute("aria-label", "Search templates");
-    family.setAttribute("aria-label", "Style family");
-    family.add(new Option("All families", ""));
-    [...new Set(styles.map(s => s.family))].sort().forEach(f => family.add(new Option(f, f)));
-    filter.append(search, family);
-    const results = build("p", "results"), grid = build("div", "catalog cards");
-    results.setAttribute("role", "status");
-    function refresh() {
-      const query = search.value.trim().toLowerCase();
-      const found = styles.filter(s => (!family.value || family.value === s.family)
-        && (s.name + " " + s.family).toLowerCase().includes(query));
-      results.textContent = found.length ? found.length + (found.length === 1 ? " style" : " styles")
-        : "No matching styles. Try a different name or family.";
-      grid.replaceChildren(...found.map(s => card(s, true)));
-    }
-    search.oninput = family.onchange = refresh;
-    body.append(filter, results, grid);
-    refresh();
-    search.focus();
-  }
-  $("allTemplates").onclick = $("navTemplates").onclick = catalog;
+  browse.onclick = () => {
+    expanded = !expanded;
+    gallery();
+    if (expanded) search.focus({preventScroll:true});
+  };
+  search.oninput = family.onchange = () => gallery();
   const slidePick = build("select"), pickLabel = build("label", "", "Edit timing for slide");
   pickLabel.htmlFor = slidePick.id = "timingSlide";
   $("timing").querySelector("h3").after(pickLabel, slidePick);
@@ -93,7 +83,6 @@ export function setupWorkbench({styles, thumbnail, render, getProject, setPage, 
     const {state, plan, page} = getProject();
     $("sample").textContent = plan.style.name;
     $("contextLabel").textContent = state.platform + " · " + state.kind;
-    document.querySelector(".inkdot").style.backgroundColor = plan.style.base;
     const total = plan.pages.length, first = Math.max(0, Math.min(page - 3, total - 7));
     const strip = $("filmstrip"), fragment = document.createDocumentFragment();
     const wasFocused = strip.contains(document.activeElement);
